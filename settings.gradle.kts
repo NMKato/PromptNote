@@ -1,3 +1,10 @@
+/**
+ * settings.gradle.kts
+ * PromptNote
+ *
+ * Created by Nikolas Kato on 19.01.26
+ */
+
 pluginManagement {
     repositories {
         google {
@@ -11,6 +18,7 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -19,6 +27,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Projektwoche1"
+rootProject.name = "PromptNote"
 include(":app")
- 

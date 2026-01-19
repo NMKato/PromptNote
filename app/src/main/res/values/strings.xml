@@ -1,3 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    strings.xml
+    PromptNote
+
+    Created by Nikolas Kato on 19.01.26
+-->
 <resources>
-    <string name="app_name">Projektwoche1</string>
+    <string name="app_name">PromptNote</string>
+    
+    <!-- Allgemeine Strings -->
+    <string name="ok">OK</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="save">Speichern</string>
+    <string name="delete">Löschen</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="close">Schließen</string>
+    <string name="back">Zurück</string>
+    <string name="search">Suchen</string>
+    <string name="filter">Filtern</string>
+    
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_notes">Notizen</string>
+    <string name="nav_reminders">Reminder</string>
+    <string name="nav_settings">Einstellungen</string>
+    
+    <!-- Mood -->
+    <string name="mood_focused">Fokussiert</string>
+    <string name="mood_creative">Kreativ</string>
+    <string name="mood_stressed">Gestresst</string>
+    <string name="mood_neutral">Neutral</string>
+    <string name="mood_change">Mood ändern</string>
+    
+    <!-- Notes -->
+    <string name="note_new">Neue Notiz</string>
+    <string name="note_title_hint">Titel (optional)</string>
+    <string name="note_body_hint">Was denkst du gerade?</string>
+    <string name="note_add_point">Punkt hinzufügen</string>
+    <string name="note_delete_confirm">Notiz wirklich löschen?</string>
+    
+    <!-- Tags -->
+    <string name="tags">Tags</string>
+    <string name="tag_add">Tag hinzufügen</string>
+    <string name="tag_new">Neuer Tag</string>
+    
+    <!-- Reminder -->
+    <string name="reminder_set">Erinnerung setzen</string>
+    <string name="reminder_delete">Erinnerung löschen</string>
+    <string name="reminder_in_1h">In 1 Stunde</string>
+    <string name="reminder_tomorrow">Morgen</string>
+    <string name="reminder_next_week">Nächste Woche</string>
+    
+    <!-- Onboarding -->
+    <string name="onboarding_title">Willkommen bei PromptNote</string>
+    <string name="onboarding_mood_question">Wie fühlst du dich gerade?</string>
+    <string name="onboarding_mood_hint">Du kannst deinen Mood jederzeit ändern</string>
+    <string name="onboarding_continue">Weiter</string>
+    <string name="onboarding_skip">Überspringen</string>
+    
+    <!-- Home -->
+    <string name="home_greeting_morning">Guten Morgen!</string>
+    <string name="home_greeting_afternoon">Guten Tag!</string>
+    <string name="home_greeting_evening">Guten Abend!</string>
+    <string name="home_recent_notes">Zuletzt bearbeitet</string>
+    <string name="home_no_notes">Noch keine Notizen. Erstelle deine erste!</string>
+    
+    <!-- Voice -->
+    <string name="voice_start">Sprachaufnahme starten</string>
+    <string name="voice_stop">Aufnahme beenden</string>
+    <string name="voice_listening">Ich höre zu…</string>
+    
+    <!-- Empty States -->
+    <string name="empty_notes">Keine Notizen gefunden</string>
+    <string name="empty_search">Keine Ergebnisse für \"%1$s\"</string>
+    <string name="empty_reminders">Keine Erinnerungen</string>
+    
+    <!-- Errors -->
+    <string name="error_generic">Ein Fehler ist aufgetreten</string>
+    <string name="error_save">Speichern fehlgeschlagen</string>
+    <string name="error_load">Laden fehlgeschlagen</string>
 </resources>
