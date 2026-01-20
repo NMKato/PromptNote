@@ -19,8 +19,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.codequadrat.promptnote.data.repository.NoteRepository
+import de.codequadrat.promptnote.data.repository.TagRepository
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
+import de.codequadrat.promptnote.domain.model.Tag
 import de.codequadrat.promptnote.ui.navigation.Screen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -59,8 +61,12 @@ data class NoteDetailUiState(
     val showMoodDialog: Boolean = false,
     val showAddPointSheet: Boolean = false,
 
-    // ✅ T-017: Reminder Dialog State
+    // T-017: Reminder Dialog State
     val showReminderDialog: Boolean = false,
+    
+    // T-016: Tag Dialog State
+    val showTagDialog: Boolean = false,
+    val allTags: List<Tag> = emptyList(),
 
     val errorMessage: String? = null,
     val isNewNote: Boolean = false
@@ -93,6 +99,12 @@ data class NoteDetailUiState(
      */
     val hasReminder: Boolean
         get() = note?.reminderAt != null
+    
+    /**
+     * Tags der aktuellen Notiz.
+     */
+    val tags: List<Tag>
+        get() = note?.tags ?: emptyList()
 
     /**
      * Anzahl der Punkte (Bullet Points) in der Notiz.
@@ -131,6 +143,7 @@ data class NoteDetailUiState(
  */
 class NoteDetailViewModel(
     private val noteRepository: NoteRepository,
+    private val tagRepository: TagRepository,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -162,6 +175,20 @@ class NoteDetailViewModel(
 
     init {
         loadNote()
+        loadAllTags()
+    }
+    
+    // MARK: - Load All Tags
+    
+    /**
+     * Laedt alle verfuegbaren Tags fuer Vorschlaege.
+     */
+    private fun loadAllTags() {
+        viewModelScope.launch {
+            tagRepository.getAllTags().collect { tags ->
+                _uiState.update { it.copy(allTags = tags) }
+            }
+        }
     }
 
     // MARK: - Load Note
@@ -431,21 +458,21 @@ class NoteDetailViewModel(
     // MARK: - Delete Actions
 
     /**
-     * Öffnet den Lösch-Dialog.
+     * Oeffnet den Loesch-Dialog.
      */
     fun openDeleteDialog() {
         _uiState.update { it.copy(showDeleteDialog = true) }
     }
 
     /**
-     * Schließt den Lösch-Dialog.
+     * Schliesst den Loesch-Dialog.
      */
     fun closeDeleteDialog() {
         _uiState.update { it.copy(showDeleteDialog = false) }
     }
 
     /**
-     * Löscht die Notiz.
+     * Loescht die Notiz.
      */
     fun deleteNote() {
         val currentNote = _uiState.value.note ?: return
@@ -463,7 +490,90 @@ class NoteDetailViewModel(
                     )
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Fehler beim Löschen: ${e.message}") }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Loeschen: ${e.message}") }
+            }
+        }
+    }
+    
+    // MARK: - Tag Actions (T-016)
+    
+    /**
+     * Oeffnet den Tag-Dialog.
+     */
+    fun openTagDialog() {
+        _uiState.update { it.copy(showTagDialog = true) }
+    }
+    
+    /**
+     * Schliesst den Tag-Dialog.
+     */
+    fun closeTagDialog() {
+        _uiState.update { it.copy(showTagDialog = false) }
+    }
+    
+    /**
+     * Fuegt einen Tag zur Notiz hinzu.
+     * Erstellt den Tag falls er nicht existiert.
+     *
+     * @param tagName Name des Tags
+     */
+    fun addTagToNote(tagName: String) {
+        val state = _uiState.value
+        var note = state.note ?: return
+        
+        if (tagName.isBlank()) return
+        
+        viewModelScope.launch {
+            try {
+                // Sicherstellen dass Notiz gespeichert ist
+                if (note.id == 0L && state.isNewNote) {
+                    val newId = noteRepository.createNote(
+                        note.copy(
+                            title = state.title.ifBlank { null },
+                            body = state.body,
+                            updatedAt = LocalDateTime.now()
+                        )
+                    )
+                    note = noteRepository.getNoteByIdOnce(newId) ?: return@launch
+                    _uiState.update { it.copy(isNewNote = false, note = note) }
+                }
+                
+                // Tag erstellen oder holen
+                val tagId = tagRepository.getOrCreateTag(tagName.trim())
+                
+                // Tag zur Notiz hinzufuegen
+                noteRepository.addTagToNote(note.id, tagId)
+                
+                // Aktualisierte Notiz laden
+                val updatedNote = noteRepository.getNoteByIdOnce(note.id)
+                _uiState.update { it.copy(note = updatedNote) }
+                
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Fehler beim Hinzufuegen des Tags: ${e.message}") }
+            }
+        }
+    }
+    
+    /**
+     * Entfernt einen Tag von der Notiz.
+     *
+     * @param tag Der zu entfernende Tag
+     */
+    fun removeTagFromNote(tag: Tag) {
+        val note = _uiState.value.note ?: return
+        
+        if (note.id == 0L) return
+        
+        viewModelScope.launch {
+            try {
+                noteRepository.removeTagFromNote(note.id, tag.id)
+                
+                // Aktualisierte Notiz laden
+                val updatedNote = noteRepository.getNoteByIdOnce(note.id)
+                _uiState.update { it.copy(note = updatedNote) }
+                
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Fehler beim Entfernen des Tags: ${e.message}") }
             }
         }
     }
@@ -585,12 +695,16 @@ class NoteDetailViewModel(
         const val DEBOUNCE_DELAY_MS = 500L
 
         /**
-         * Factory für ViewModel-Erstellung.
+         * Factory fuer ViewModel-Erstellung.
          */
-        fun provideFactory(noteRepository: NoteRepository): ViewModelProvider.Factory = viewModelFactory {
+        fun provideFactory(
+            noteRepository: NoteRepository,
+            tagRepository: TagRepository
+        ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 NoteDetailViewModel(
                     noteRepository = noteRepository,
+                    tagRepository = tagRepository,
                     savedStateHandle = createSavedStateHandle()
                 )
             }

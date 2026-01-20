@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
+import de.codequadrat.promptnote.ui.screens.notedetail.components.TagsRow
 import de.codequadrat.promptnote.ui.theme.MoodCreative
 import de.codequadrat.promptnote.ui.theme.MoodFocused
 import de.codequadrat.promptnote.ui.theme.MoodNeutral
@@ -256,20 +257,34 @@ private fun NoteCardContent(
                 )
             }
             
-            // MARK: Meta Row (Mood + Datum)
+            // MARK: Meta Row (Mood + Tags + Datum)
             
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Mood Chip
-                MoodChip(mood = note.mood)
+                // Mood Chip + Tags
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    MoodChip(mood = note.mood)
+                    
+                    // Tags anzeigen (max 2)
+                    if (note.tags.isNotEmpty()) {
+                        TagsRow(
+                            tags = note.tags,
+                            maxVisible = 2
+                        )
+                    }
+                }
                 
                 // Datum
                 Text(
                     text = note.updatedAt.format(
-                        DateTimeFormatter.ofPattern("dd.MM.yy • HH:mm")
+                        DateTimeFormatter.ofPattern("dd.MM.yy")
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)

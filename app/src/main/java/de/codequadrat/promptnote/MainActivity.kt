@@ -2,16 +2,20 @@
  * MainActivity.kt
  * PromptNote
  *
+ * Created by Nikolas Kato on 19.01.26
+ *
  * Beschreibung:
  * - Haupt-Activity der App
  * - Setzt Compose Content + Theme
  * - Fragt Notification-Permission an (Android 13+)
- * - Start-Destination abhängig vom Onboarding-Status
+ * - Deep-Link Handling fuer Reminder Notifications
+ * - Start-Destination abhaengig vom Onboarding-Status
  */
 
 package de.codequadrat.promptnote
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -35,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +54,7 @@ import de.codequadrat.promptnote.ui.navigation.BottomNavBar
 import de.codequadrat.promptnote.ui.navigation.NavGraph
 import de.codequadrat.promptnote.ui.navigation.Screen
 import de.codequadrat.promptnote.ui.navigation.isBottomNavRoute
+import de.codequadrat.promptnote.ui.screens.reminder.ReminderNotifications
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
 
 // MARK: - MainActivity
@@ -57,11 +63,18 @@ import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
  * Initialisiert Edge-to-Edge Display und setzt das Compose-Content.
  */
 class MainActivity : ComponentActivity() {
+    
+    // Deep-Link noteId (von Notification)
+    private var deepLinkNoteId: Long? = null
 
     // MARK: - Lifecycle
+    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        
+        // Deep-Link aus Intent extrahieren
+        handleIntent(intent)
 
         setContent {
             PromptNoteTheme {
@@ -69,8 +82,27 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    PromptNoteApp()
+                    PromptNoteApp(deepLinkNoteId = deepLinkNoteId)
                 }
+            }
+        }
+    }
+    
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Deep-Link wenn App bereits laeuft
+        handleIntent(intent)
+    }
+    
+    /**
+     * Extrahiert noteId aus Intent (von Notification Deep-Link).
+     */
+    private fun handleIntent(intent: Intent?) {
+        intent?.let {
+            val noteId = it.getLongExtra(ReminderNotifications.EXTRA_NOTE_ID, 0L)
+            if (noteId > 0L) {
+                deepLinkNoteId = noteId
+                android.util.Log.d("MainActivity", "Deep-Link noteId: $noteId")
             }
         }
     }
@@ -79,18 +111,20 @@ class MainActivity : ComponentActivity() {
 // MARK: - App Composable
 /**
  * Haupt-Composable der App.
- * Enthält Scaffold mit Bottom Navigation, FAB und NavHost.
+ * Enthaelt Scaffold mit Bottom Navigation, FAB und NavHost.
  *
- * ✅ Fragt beim Start die Notification-Permission an (Android 13+),
+ * Fragt beim Start die Notification-Permission an (Android 13+),
  * sonst kommen keine Benachrichtigungen.
+ *
+ * @param deepLinkNoteId Optional: ID der Notiz zum Oeffnen (von Notification)
  */
 @Composable
-fun PromptNoteApp() {
+fun PromptNoteApp(deepLinkNoteId: Long? = null) {
     val context = LocalContext.current
     val userPreferencesDataStore = remember { UserPreferencesDataStore.getInstance(context) }
 
     // ---------------------------------------------------------------------
-    // ✅ Notification Permission (Android 13+)
+    // Notification Permission (Android 13+)
     // ---------------------------------------------------------------------
 
     val requestNotificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -130,7 +164,7 @@ fun PromptNoteApp() {
         return
     }
 
-    // ✅ KORREKT: KEIN "; Boolean" – einfach so:
+    // Start-Destination bestimmen
     val startDestination = if (hasCompletedOnboarding == true) {
         Screen.Home.route
     } else {
@@ -138,8 +172,11 @@ fun PromptNoteApp() {
     }
 
     val navController = rememberNavController()
+    
+    // Deep-Link verarbeitet Flag
+    val deepLinkHandled = remember { mutableStateOf(false) }
 
-    // Beobachte aktuelle Route für Bottom Bar Sichtbarkeit
+    // Beobachte aktuelle Route fuer Bottom Bar Sichtbarkeit
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
@@ -148,6 +185,24 @@ fun PromptNoteApp() {
 
     // FAB nur auf Home und Notes Screen anzeigen
     val showFab = currentRoute in listOf(Screen.Home.route, Screen.Notes.route)
+    
+    // ---------------------------------------------------------------------
+    // Deep-Link Navigation (von Notification)
+    // ---------------------------------------------------------------------
+    
+    LaunchedEffect(deepLinkNoteId, hasCompletedOnboarding) {
+        if (deepLinkNoteId != null && deepLinkNoteId > 0L && !deepLinkHandled.value) {
+            // Warte bis Onboarding abgeschlossen
+            if (hasCompletedOnboarding == true) {
+                android.util.Log.d("PromptNoteApp", "Navigating to note: $deepLinkNoteId")
+                navController.navigate(Screen.NoteDetail.createRoute(deepLinkNoteId)) {
+                    // Verhindere mehrfache Navigation
+                    launchSingleTop = true
+                }
+                deepLinkHandled.value = true
+            }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),

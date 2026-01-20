@@ -50,6 +50,8 @@ import de.codequadrat.promptnote.ui.screens.notedetail.components.AddPointSheet
 import de.codequadrat.promptnote.ui.screens.notedetail.components.DeleteConfirmDialog
 import de.codequadrat.promptnote.ui.screens.notedetail.components.NoteDetailTopBar
 import de.codequadrat.promptnote.ui.screens.notedetail.components.NoteEditor
+import de.codequadrat.promptnote.ui.screens.notedetail.components.TagInputDialog
+import de.codequadrat.promptnote.ui.screens.notedetail.components.TagSection
 
 // MARK: - NoteDetailScreen
 /**
@@ -123,13 +125,24 @@ fun NoteDetailScreen(
         )
     }
 
-    // ✅ Reminder Dialog (T-017)
+    // Reminder Dialog (T-017)
     if (uiState.showReminderDialog) {
         ReminderDialog(
             initialReminder = uiState.note?.reminderAt,
             onDismiss = viewModel::closeReminderDialog,
             onSave = viewModel::saveReminder,
             onDelete = if (uiState.hasReminder) viewModel::deleteReminder else null
+        )
+    }
+    
+    // Tag Dialog (T-016)
+    if (uiState.showTagDialog) {
+        TagInputDialog(
+            existingTags = uiState.tags,
+            allTags = uiState.allTags,
+            onDismiss = viewModel::closeTagDialog,
+            onAddTag = viewModel::addTagToNote,
+            onRemoveTag = viewModel::removeTagFromNote
         )
     }
 
@@ -185,6 +198,8 @@ fun NoteDetailScreen(
             uiState = uiState,
             onTitleChange = viewModel::updateTitle,
             onBodyChange = viewModel::updateBody,
+            onAddTagClick = viewModel::openTagDialog,
+            onRemoveTag = viewModel::removeTagFromNote,
             modifier = Modifier.padding(innerPadding)
         )
     }
@@ -192,13 +207,15 @@ fun NoteDetailScreen(
 
 // MARK: - NoteDetailContent
 /**
- * Content für den Note Detail Screen.
+ * Content fuer den Note Detail Screen.
  */
 @Composable
 private fun NoteDetailContent(
     uiState: NoteDetailUiState,
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
+    onAddTagClick: () -> Unit,
+    onRemoveTag: (de.codequadrat.promptnote.domain.model.Tag) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Loading State
@@ -257,6 +274,19 @@ private fun NoteDetailContent(
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
+        
+        // Tag Section (T-016)
+        TagSection(
+            tags = uiState.tags,
+            onAddTagClick = onAddTagClick,
+            onRemoveTag = onRemoveTag
+        )
+        
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
+            thickness = 1.dp,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
 
         // Editor
         NoteEditor(

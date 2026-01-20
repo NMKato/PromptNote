@@ -3,9 +3,12 @@
     AndroidManifest.xml
     PromptNote
 
+    Created by Nikolas Kato on 19.01.26
+
     Beschreibung:
-    - Permissions für Notifications, Exact Alarm, Boot, Voice Recording
-    - ReminderReceiver ist registriert (sonst kommt keine Notification)
+    - Permissions fuer Notifications, Exact Alarm, Boot, Voice Recording
+    - ReminderReceiver fuer Alarm-Notifications
+    - BootReceiver fuer Reminder nach Geraete-Neustart
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
@@ -16,7 +19,7 @@
     <!-- Exact Alarm (Android 12+) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
-    <!-- Optional: später für Re-Scheduling nach Reboot -->
+    <!-- Boot Completed - fuer Reminder nach Neustart -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Voice / Vibration -->
@@ -46,10 +49,21 @@
             </intent-filter>
         </activity>
 
-        <!-- ✅ WICHTIG: Receiver registrieren, sonst wird onReceive nie aufgerufen -->
+        <!-- ReminderReceiver - wird vom AlarmManager ausgeloest -->
         <receiver
-            android:name=".reminder.ReminderReceiver"
+            android:name=".ui.screens.reminder.ReminderReceiver"
             android:exported="false" />
+        
+        <!-- BootReceiver - plant Reminder nach Geraete-Neustart neu -->
+        <receiver
+            android:name=".ui.screens.reminder.BootReceiver"
+            android:exported="true"
+            android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

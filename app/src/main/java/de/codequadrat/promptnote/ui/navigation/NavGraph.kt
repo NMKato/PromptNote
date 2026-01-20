@@ -34,6 +34,7 @@ import androidx.navigation.navArgument
 import de.codequadrat.promptnote.data.local.database.PromptNoteDatabase
 import de.codequadrat.promptnote.data.local.datastore.UserPreferencesDataStore
 import de.codequadrat.promptnote.data.repository.NoteRepositoryImpl
+import de.codequadrat.promptnote.data.repository.TagRepositoryImpl
 import de.codequadrat.promptnote.ui.screens.home.HomeScreen
 import de.codequadrat.promptnote.ui.screens.home.HomeViewModel
 import de.codequadrat.promptnote.ui.screens.notedetail.NoteDetailScreen
@@ -68,13 +69,18 @@ fun NavGraph(
     val userPreferencesDataStore = remember { UserPreferencesDataStore.getInstance(context) }
     val database = remember { PromptNoteDatabase.getInstance(context) }
 
-    // ✅ Repository braucht jetzt Context (für ReminderScheduler/AlarmManager)
+    // Repository braucht jetzt Context (fuer ReminderScheduler/AlarmManager)
     val noteRepository = remember {
         NoteRepositoryImpl(
             context = context.applicationContext,
             noteDao = database.noteDao(),
             tagDao = database.tagDao()
         )
+    }
+    
+    // T-016: TagRepository
+    val tagRepository = remember {
+        TagRepositoryImpl(database.tagDao())
     }
 
     NavHost(
@@ -185,7 +191,7 @@ fun NavGraph(
             )
         ) {
             val viewModel: NoteDetailViewModel = viewModel(
-                factory = NoteDetailViewModel.provideFactory(noteRepository)
+                factory = NoteDetailViewModel.provideFactory(noteRepository, tagRepository)
             )
 
             NoteDetailScreen(
