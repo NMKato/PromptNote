@@ -4,24 +4,30 @@
  *
  * Created by Nikolas Kato on 20.01.26
  *
- * Beschreibung: Vollstaendige Notizliste mit Swipe-Gesten.
+ * Beschreibung: Vollstaendige Notizliste mit Suche, Filter und Swipe-Gesten.
  * Features:
+ * - Volltextsuche mit Debounce 300ms
+ * - Filter nach Mood und Favoriten
  * - LazyColumn fuer Performance bei 100+ Notizen
  * - Swipe-Left: Loeschen mit Undo
  * - Swipe-Right: Favorit Toggle
- * - Sortierung nach updatedAt (neueste zuerst)
  */
 
 package de.codequadrat.promptnote.ui.screens.noteslist
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -40,12 +46,15 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.ui.screens.noteslist.components.EmptyNotesState
+import de.codequadrat.promptnote.ui.screens.noteslist.components.EmptySearchState
+import de.codequadrat.promptnote.ui.screens.noteslist.components.FilterChipsRow
+import de.codequadrat.promptnote.ui.screens.noteslist.components.SearchBar
 import de.codequadrat.promptnote.ui.screens.noteslist.components.SwipeableNoteCard
 
 // MARK: - NotesListScreen
 
 /**
- * Hauptscreen fuer die Notizliste.
+ * Hauptscreen fuer die Notizliste mit Suche und Filter.
  *
  * @param viewModel ViewModel fuer State und Actions
  * @param onNoteClick Callback wenn eine Notiz getippt wird
@@ -61,6 +70,7 @@ fun NotesListScreen(
     // MARK: - State
     
     val notes by viewModel.notes.collectAsState()
+    val filterState by viewModel.filterState.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     
     val snackbarHostState = remember { SnackbarHostState() }
@@ -89,28 +99,65 @@ fun NotesListScreen(
         topBar = {
             NotesListTopBar(
                 noteCount = notes.size,
+                hasFilters = filterState.hasActiveFilters,
                 scrollBehavior = scrollBehavior
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            if (notes.isEmpty()) {
-                // Leerer Zustand
-                EmptyNotesState()
-            } else {
-                // Notizliste
-                NotesLazyColumn(
-                    notes = notes,
-                    onNoteClick = onNoteClick,
-                    onDelete = { note -> viewModel.deleteNote(note) },
-                    onToggleFavorite = { note -> viewModel.toggleFavorite(note) }
-                )
+            // MARK: - Search Bar
+            
+            SearchBar(
+                query = filterState.searchQuery,
+                onQueryChange = viewModel::updateSearchQuery,
+                onClear = viewModel::clearSearch,
+                onFocusChange = viewModel::setSearchActive,
+                isActive = uiState.isSearchActive
+            )
+            
+            // MARK: - Filter Chips
+            
+            FilterChipsRow(
+                selectedMood = filterState.moodFilter,
+                favoritesOnly = filterState.favoritesOnly,
+                onMoodClick = viewModel::toggleMoodFilter,
+                onFavoritesClick = viewModel::toggleFavoritesFilter
+            )
+            
+            // MARK: - Content
+            
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    // Keine Notizen und keine Filter
+                    notes.isEmpty() && !filterState.hasActiveFilters -> {
+                        EmptyNotesState()
+                    }
+                    
+                    // Keine Ergebnisse mit Filter
+                    notes.isEmpty() && filterState.hasActiveFilters -> {
+                        EmptySearchState(
+                            searchQuery = filterState.searchQuery,
+                            hasFilters = filterState.hasActiveFilters,
+                            onClearFilters = viewModel::clearAllFilters
+                        )
+                    }
+                    
+                    // Notizliste
+                    else -> {
+                        NotesLazyColumn(
+                            notes = notes,
+                            onNoteClick = onNoteClick,
+                            onDelete = viewModel::deleteNote,
+                            onToggleFavorite = viewModel::toggleFavorite
+                        )
+                    }
+                }
             }
         }
     }
@@ -125,14 +172,24 @@ fun NotesListScreen(
 @Composable
 private fun NotesListTopBar(
     noteCount: Int,
+    hasFilters: Boolean,
     scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior
 ) {
     TopAppBar(
         title = {
-            Text(
-                text = if (noteCount > 0) "Notizen ($noteCount)" else "Notizen",
-                fontWeight = FontWeight.Bold
-            )
+            Column {
+                Text(
+                    text = "Notizen",
+                    fontWeight = FontWeight.Bold
+                )
+                if (hasFilters) {
+                    Text(
+                        text = "$noteCount Ergebnis${if (noteCount != 1) "se" else ""}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         },
         scrollBehavior = scrollBehavior
     )
@@ -154,7 +211,12 @@ private fun NotesLazyColumn(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 8.dp,
+            bottom = 88.dp // Platz fuer FAB
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(
