@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,17 +43,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import de.codequadrat.promptnote.domain.model.Mood
-import de.codequadrat.promptnote.domain.model.Note
+import de.codequadrat.promptnote.ui.components.ReminderDialog
 import de.codequadrat.promptnote.ui.screens.home.components.MoodChangeDialog
 import de.codequadrat.promptnote.ui.screens.notedetail.components.AddPointSheet
 import de.codequadrat.promptnote.ui.screens.notedetail.components.DeleteConfirmDialog
 import de.codequadrat.promptnote.ui.screens.notedetail.components.NoteDetailTopBar
 import de.codequadrat.promptnote.ui.screens.notedetail.components.NoteEditor
-import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
-import java.time.LocalDateTime
 
 // MARK: - NoteDetailScreen
 /**
@@ -62,41 +57,46 @@ import java.time.LocalDateTime
  *
  * @param viewModel ViewModel für State und Actions
  * @param onNavigateBack Callback zum Zurücknavigieren
- * @param onReminderClick Callback für Reminder-Button
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteDetailScreen(
     viewModel: NoteDetailViewModel,
-    onNavigateBack: () -> Unit,
-    onReminderClick: (Long) -> Unit = {}
+    onNavigateBack: () -> Unit
 ) {
+    // UI State sammeln
     val uiState by viewModel.uiState.collectAsState()
+
+    // Snackbar Host
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // BottomSheet State (AddPoint)
     val addPointSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    
+
     // Back Handler - speichert vor dem Zurückgehen
     BackHandler {
         viewModel.onBackNavigation()
         onNavigateBack()
     }
-    
+
     // Navigiere zurück wenn gelöscht
     LaunchedEffect(uiState.isDeleted) {
         if (uiState.isDeleted) {
             onNavigateBack()
         }
     }
-    
-    // Zeige Fehlermeldung
+
+    // Zeige Fehlermeldung als Snackbar
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
             viewModel.clearError()
         }
     }
-    
-    // Dialoge
+
+    // MARK: - Dialoge
+
+    // Delete Dialog
     if (uiState.showDeleteDialog) {
         DeleteConfirmDialog(
             noteTitle = uiState.title.ifBlank { null },
@@ -104,7 +104,8 @@ fun NoteDetailScreen(
             onDismiss = viewModel::closeDeleteDialog
         )
     }
-    
+
+    // Mood Dialog
     if (uiState.showMoodDialog) {
         MoodChangeDialog(
             currentMood = uiState.currentMood,
@@ -112,7 +113,7 @@ fun NoteDetailScreen(
             onDismiss = viewModel::closeMoodDialog
         )
     }
-    
+
     // Add Point Sheet
     if (uiState.showAddPointSheet) {
         AddPointSheet(
@@ -121,7 +122,19 @@ fun NoteDetailScreen(
             sheetState = addPointSheetState
         )
     }
-    
+
+    // ✅ Reminder Dialog (T-017)
+    if (uiState.showReminderDialog) {
+        ReminderDialog(
+            initialReminder = uiState.note?.reminderAt,
+            onDismiss = viewModel::closeReminderDialog,
+            onSave = viewModel::saveReminder,
+            onDelete = if (uiState.hasReminder) viewModel::deleteReminder else null
+        )
+    }
+
+    // MARK: - Scaffold
+
     Scaffold(
         topBar = {
             NoteDetailTopBar(
@@ -135,13 +148,10 @@ fun NoteDetailScreen(
                 },
                 onMoodClick = viewModel::openMoodDialog,
                 onFavoriteClick = viewModel::toggleFavorite,
-                onReminderClick = {
-                    uiState.note?.id?.let { noteId ->
-                        if (noteId != 0L) {
-                            onReminderClick(noteId)
-                        }
-                    }
-                },
+
+                // ✅ Reminder Button öffnet den Dialog im ViewModel
+                onReminderClick = viewModel::openReminderDialog,
+
                 onDeleteClick = viewModel::openDeleteDialog
             )
         },
@@ -156,8 +166,7 @@ fun NoteDetailScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        contentDescription = null
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -198,19 +207,18 @@ private fun NoteDetailContent(
             modifier = modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.primary
-            )
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         }
         return
     }
-    
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .imePadding()
     ) {
-        // Meta Info
+
+        // Meta Info (nur wenn nicht neu)
         if (!uiState.isNewNote && uiState.createdAtFormatted.isNotBlank()) {
             Row(
                 modifier = Modifier
@@ -223,7 +231,7 @@ private fun NoteDetailContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                
+
                 if (uiState.updatedAtFormatted != uiState.createdAtFormatted) {
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
@@ -232,8 +240,7 @@ private fun NoteDetailContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                
-                // Punkt-Anzahl anzeigen wenn > 0
+
                 if (uiState.pointCount > 0) {
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(
@@ -243,14 +250,14 @@ private fun NoteDetailContent(
                     )
                 }
             }
-            
+
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
                 thickness = 1.dp,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
-        
+
         // Editor
         NoteEditor(
             title = uiState.title,
@@ -258,80 +265,6 @@ private fun NoteDetailContent(
             onTitleChange = onTitleChange,
             onBodyChange = onBodyChange,
             modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-// MARK: - Previews
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-private fun NoteDetailScreenPreview() {
-    PromptNoteTheme {
-        NoteDetailContent(
-            uiState = NoteDetailUiState(
-                isLoading = false,
-                note = Note(
-                    id = 1,
-                    title = "Meeting Notes",
-                    body = "• Projekt-Timeline besprechen\n• Budget-Planung\n• Team-Aufstellung klären",
-                    mood = Mood.FOCUSED,
-                    isFavorite = true,
-                    createdAt = LocalDateTime.now().minusDays(2),
-                    updatedAt = LocalDateTime.now().minusHours(1)
-                ),
-                title = "Meeting Notes",
-                body = "• Projekt-Timeline besprechen\n• Budget-Planung\n• Team-Aufstellung klären"
-            ),
-            onTitleChange = {},
-            onBodyChange = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-private fun NoteDetailScreenWithPointsPreview() {
-    PromptNoteTheme {
-        NoteDetailContent(
-            uiState = NoteDetailUiState(
-                isLoading = false,
-                note = Note(
-                    id = 1,
-                    title = "Ideen für das Wochenende",
-                    body = "• Wandern gehen\n• Neues Restaurant ausprobieren\n• Buch fertig lesen\n• Freunde treffen\n• Kochen lernen",
-                    mood = Mood.CREATIVE,
-                    createdAt = LocalDateTime.now().minusDays(1),
-                    updatedAt = LocalDateTime.now()
-                ),
-                title = "Ideen für das Wochenende",
-                body = "• Wandern gehen\n• Neues Restaurant ausprobieren\n• Buch fertig lesen\n• Freunde treffen\n• Kochen lernen"
-            ),
-            onTitleChange = {},
-            onBodyChange = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-private fun NoteDetailScreenDarkPreview() {
-    PromptNoteTheme(darkTheme = true) {
-        NoteDetailContent(
-            uiState = NoteDetailUiState(
-                isLoading = false,
-                note = Note(
-                    id = 1,
-                    title = "Abendgedanken",
-                    body = "• Tag war produktiv\n• Morgen früh aufstehen",
-                    mood = Mood.NEUTRAL,
-                    createdAt = LocalDateTime.now(),
-                    updatedAt = LocalDateTime.now()
-                ),
-                title = "Abendgedanken",
-                body = "• Tag war produktiv\n• Morgen früh aufstehen"
-            ),
-            onTitleChange = {},
-            onBodyChange = {}
         )
     }
 }

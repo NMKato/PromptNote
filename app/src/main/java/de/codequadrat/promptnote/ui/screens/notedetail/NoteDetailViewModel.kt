@@ -44,6 +44,7 @@ import java.time.LocalDateTime
  * @property showDeleteDialog Ob der Lösch-Dialog angezeigt wird
  * @property showMoodDialog Ob der Mood-Dialog angezeigt wird
  * @property showAddPointSheet Ob das Add-Point Sheet angezeigt wird
+ * @property showReminderDialog Ob der Reminder-Dialog angezeigt wird (T-017)
  * @property errorMessage Fehlermeldung falls vorhanden
  * @property isNewNote Ob es eine neue Notiz ist
  */
@@ -57,9 +58,16 @@ data class NoteDetailUiState(
     val showDeleteDialog: Boolean = false,
     val showMoodDialog: Boolean = false,
     val showAddPointSheet: Boolean = false,
+
+    // ✅ T-017: Reminder Dialog State
+    val showReminderDialog: Boolean = false,
+
     val errorMessage: String? = null,
     val isNewNote: Boolean = false
 ) {
+
+    // MARK: - Computed Properties
+
     /**
      * Prüft ob Änderungen vorhanden sind.
      */
@@ -67,43 +75,43 @@ data class NoteDetailUiState(
         get() = note?.let {
             title != (it.title ?: "") || body != it.body
         } ?: (title.isNotBlank() || body.isNotBlank())
-    
+
     /**
      * Aktueller Mood der Notiz.
      */
     val currentMood: Mood
         get() = note?.mood ?: Mood.NEUTRAL
-    
+
     /**
      * Ob die Notiz ein Favorit ist.
      */
     val isFavorite: Boolean
         get() = note?.isFavorite ?: false
-    
+
     /**
      * Ob die Notiz einen Reminder hat.
      */
     val hasReminder: Boolean
         get() = note?.reminderAt != null
-    
+
     /**
      * Anzahl der Punkte (Bullet Points) in der Notiz.
      */
     val pointCount: Int
         get() = body.lines().count { it.trim().startsWith("•") }
-    
+
     /**
      * Formatiertes Erstellungsdatum.
      */
     val createdAtFormatted: String
         get() = note?.createdAt?.let { formatDateTime(it) } ?: ""
-    
+
     /**
      * Formatiertes Aktualisierungsdatum.
      */
     val updatedAtFormatted: String
         get() = note?.updatedAt?.let { formatDateTime(it) } ?: ""
-    
+
     private fun formatDateTime(dateTime: LocalDateTime): String {
         val formatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
         return dateTime.format(formatter)
@@ -114,42 +122,61 @@ data class NoteDetailUiState(
 /**
  * ViewModel für den Note Detail Screen.
  *
- * @property noteRepository Repository für Notizen
- * @property savedStateHandle SavedStateHandle für Navigation-Argumente
+ * Verantwortlich für:
+ * - Laden & Speichern von Notizen
+ * - Auto-Save (Debounce)
+ * - Mood / Favorit / Löschen
+ * - Add-Point Flow
+ * - ✅ Reminder (T-017)
  */
 class NoteDetailViewModel(
     private val noteRepository: NoteRepository,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
-    
+
     // MARK: - Properties
-    
-    private val noteId: Long = savedStateHandle.get<Long>(Screen.NoteDetail.ARG_NOTE_ID) ?: 0L
-    
+
+    /**
+     * Note-ID aus der Navigation
+     * 0 = neue Notiz
+     */
+    private val noteId: Long =
+        savedStateHandle.get<Long>(Screen.NoteDetail.ARG_NOTE_ID) ?: 0L
+
+    /**
+     * Interner UI State (Mutable)
+     */
     private val _uiState = MutableStateFlow(NoteDetailUiState())
+
+    /**
+     * Öffentlicher UI State (read-only)
+     */
     val uiState: StateFlow<NoteDetailUiState> = _uiState.asStateFlow()
-    
+
+    /**
+     * Job für Debounce Auto-Save
+     */
     private var autoSaveJob: Job? = null
-    
+
     // MARK: - Init
-    
+
     init {
         loadNote()
     }
-    
+
     // MARK: - Load Note
-    
+
     /**
      * Lädt die Notiz oder erstellt eine neue.
      */
     private fun loadNote() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            
+
             try {
                 if (noteId == 0L) {
                     // Neue Notiz
-                    _uiState.update { 
+                    _uiState.update {
                         it.copy(
                             isLoading = false,
                             isNewNote = true,
@@ -164,7 +191,7 @@ class NoteDetailViewModel(
                     // Bestehende Notiz laden
                     val note = noteRepository.getNoteByIdOnce(noteId)
                     if (note != null) {
-                        _uiState.update { 
+                        _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 note = note,
@@ -173,7 +200,7 @@ class NoteDetailViewModel(
                             )
                         }
                     } else {
-                        _uiState.update { 
+                        _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 errorMessage = "Notiz nicht gefunden"
@@ -182,7 +209,7 @@ class NoteDetailViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update { 
+                _uiState.update {
                     it.copy(
                         isLoading = false,
                         errorMessage = "Fehler beim Laden: ${e.message}"
@@ -191,25 +218,25 @@ class NoteDetailViewModel(
             }
         }
     }
-    
+
     // MARK: - Edit Actions
-    
+
     /**
-     * Aktualisiert den Titel und startet Auto-Save.
+     * Aktualisiert den Titel und plant Auto-Save.
      */
     fun updateTitle(newTitle: String) {
         _uiState.update { it.copy(title = newTitle) }
         scheduleAutoSave()
     }
-    
+
     /**
-     * Aktualisiert den Body und startet Auto-Save.
+     * Aktualisiert den Body und plant Auto-Save.
      */
     fun updateBody(newBody: String) {
         _uiState.update { it.copy(body = newBody) }
         scheduleAutoSave()
     }
-    
+
     /**
      * Plant Auto-Save mit Debounce (500ms).
      */
@@ -220,34 +247,33 @@ class NoteDetailViewModel(
             saveNote()
         }
     }
-    
+
     /**
      * Speichert die Notiz sofort.
+     * Leere Notizen werden nicht gespeichert.
      */
     fun saveNote() {
-        val currentState = _uiState.value
-        val currentNote = currentState.note ?: return
-        
+        val state = _uiState.value
+        val note = state.note ?: return
+
         // Nicht speichern wenn leer
-        if (currentState.title.isBlank() && currentState.body.isBlank()) {
-            return
-        }
-        
+        if (state.title.isBlank() && state.body.isBlank()) return
+
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
-            
+
             try {
-                val updatedNote = currentNote.copy(
-                    title = currentState.title.ifBlank { null },
-                    body = currentState.body,
+                val updatedNote = note.copy(
+                    title = state.title.ifBlank { null },
+                    body = state.body,
                     updatedAt = LocalDateTime.now()
                 )
-                
-                if (currentState.isNewNote && currentNote.id == 0L) {
+
+                if (state.isNewNote && note.id == 0L) {
                     // Neue Notiz erstellen
                     val newId = noteRepository.createNote(updatedNote)
                     val savedNote = noteRepository.getNoteByIdOnce(newId)
-                    _uiState.update { 
+                    _uiState.update {
                         it.copy(
                             isSaving = false,
                             isNewNote = false,
@@ -257,7 +283,7 @@ class NoteDetailViewModel(
                 } else {
                     // Bestehende Notiz aktualisieren
                     noteRepository.updateNote(updatedNote)
-                    _uiState.update { 
+                    _uiState.update {
                         it.copy(
                             isSaving = false,
                             note = updatedNote
@@ -265,7 +291,7 @@ class NoteDetailViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update { 
+                _uiState.update {
                     it.copy(
                         isSaving = false,
                         errorMessage = "Fehler beim Speichern: ${e.message}"
@@ -274,210 +300,265 @@ class NoteDetailViewModel(
             }
         }
     }
-    
-    // MARK: - Add Point Actions (Append-Flow)
-    
+
+    // MARK: - Add Point Actions
+
     /**
      * Öffnet das Add-Point Sheet.
      */
     fun openAddPointSheet() {
         _uiState.update { it.copy(showAddPointSheet = true) }
     }
-    
+
     /**
      * Schließt das Add-Point Sheet.
      */
     fun closeAddPointSheet() {
         _uiState.update { it.copy(showAddPointSheet = false) }
     }
-    
+
     /**
-     * Fügt einen neuen Punkt am Ende des Body hinzu.
-     * Bullet-Präfix (•) wird automatisch hinzugefügt.
-     * updatedAt wird aktualisiert.
-     *
-     * @param pointText Der Text des neuen Punktes (ohne Bullet)
+     * Fügt einen Punkt am Ende des Bodys hinzu und speichert.
      */
     fun addPoint(pointText: String) {
-        val currentState = _uiState.value
-        val currentNote = currentState.note ?: return
-        
+        val state = _uiState.value
+        val note = state.note ?: return
         if (pointText.isBlank()) return
-        
+
         viewModelScope.launch {
             try {
-                // Neuen Punkt mit Bullet formatieren
                 val bulletPoint = "• $pointText"
-                
-                // Am Ende des Body anhängen
-                val currentBody = currentState.body
-                val newBody = if (currentBody.isBlank()) {
-                    bulletPoint
-                } else if (currentBody.endsWith("\n")) {
-                    "$currentBody$bulletPoint"
-                } else {
-                    "$currentBody\n$bulletPoint"
+
+                val newBody = when {
+                    state.body.isBlank() -> bulletPoint
+                    state.body.endsWith("\n") -> state.body + bulletPoint
+                    else -> state.body + "\n" + bulletPoint
                 }
-                
-                // State aktualisieren
-                _uiState.update { 
-                    it.copy(
-                        body = newBody,
-                        showAddPointSheet = false
-                    )
-                }
-                
-                // Direkt speichern (ohne Debounce)
-                val updatedNote = currentNote.copy(
-                    body = newBody,
-                    updatedAt = LocalDateTime.now()
-                )
-                
-                if (currentNote.id != 0L) {
-                    noteRepository.updateNote(updatedNote)
-                    _uiState.update { it.copy(note = updatedNote) }
-                } else if (currentState.isNewNote) {
-                    // Neue Notiz erstellen wenn noch nicht gespeichert
-                    val newId = noteRepository.createNote(updatedNote)
-                    val savedNote = noteRepository.getNoteByIdOnce(newId)
-                    _uiState.update { 
-                        it.copy(
-                            isNewNote = false,
-                            note = savedNote
+
+                // UI sofort aktualisieren
+                _uiState.update { it.copy(body = newBody, showAddPointSheet = false) }
+
+                // Note aktualisieren
+                val updated = note.copy(body = newBody, updatedAt = LocalDateTime.now())
+
+                // Wenn Note noch nicht gespeichert ist -> zuerst create
+                if (updated.id == 0L && state.isNewNote) {
+                    val newId = noteRepository.createNote(
+                        updated.copy(
+                            title = state.title.ifBlank { null }
                         )
-                    }
+                    )
+                    val saved = noteRepository.getNoteByIdOnce(newId)
+                    _uiState.update { it.copy(isNewNote = false, note = saved) }
+                } else {
+                    noteRepository.updateNote(updated)
+                    _uiState.update { it.copy(note = updated) }
                 }
             } catch (e: Exception) {
-                _uiState.update { 
-                    it.copy(
-                        showAddPointSheet = false,
-                        errorMessage = "Fehler beim Hinzufügen: ${e.message}"
-                    )
-                }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Hinzufügen: ${e.message}") }
             }
         }
     }
-    
+
     // MARK: - Mood Actions
-    
+
     /**
      * Öffnet den Mood-Dialog.
      */
     fun openMoodDialog() {
         _uiState.update { it.copy(showMoodDialog = true) }
     }
-    
+
     /**
      * Schließt den Mood-Dialog.
      */
     fun closeMoodDialog() {
         _uiState.update { it.copy(showMoodDialog = false) }
     }
-    
+
     /**
      * Ändert den Mood der Notiz.
      */
     fun changeMood(mood: Mood) {
         val currentNote = _uiState.value.note ?: return
-        
+
         viewModelScope.launch {
             try {
-                val updatedNote = currentNote.copy(mood = mood)
-                
                 if (currentNote.id != 0L) {
                     noteRepository.setMood(currentNote.id, mood)
                 }
-                
-                _uiState.update { 
+
+                val updated = currentNote.copy(mood = mood, updatedAt = LocalDateTime.now())
+
+                _uiState.update {
                     it.copy(
-                        note = updatedNote,
+                        note = updated,
                         showMoodDialog = false
                     )
                 }
             } catch (e: Exception) {
-                _uiState.update { 
-                    it.copy(
-                        errorMessage = "Fehler beim Ändern des Moods: ${e.message}"
-                    )
-                }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Ändern des Moods: ${e.message}") }
             }
         }
     }
-    
+
     // MARK: - Favorite Actions
-    
+
     /**
      * Toggelt den Favoriten-Status.
      */
     fun toggleFavorite() {
         val currentNote = _uiState.value.note ?: return
-        
+
         viewModelScope.launch {
             try {
-                val updatedNote = currentNote.copy(isFavorite = !currentNote.isFavorite)
-                
                 if (currentNote.id != 0L) {
                     noteRepository.toggleFavorite(currentNote.id)
                 }
-                
-                _uiState.update { it.copy(note = updatedNote) }
+
+                val updated = currentNote.copy(
+                    isFavorite = !currentNote.isFavorite,
+                    updatedAt = LocalDateTime.now()
+                )
+
+                _uiState.update { it.copy(note = updated) }
             } catch (e: Exception) {
-                _uiState.update { 
-                    it.copy(
-                        errorMessage = "Fehler beim Ändern des Favoriten: ${e.message}"
-                    )
-                }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Ändern des Favoriten: ${e.message}") }
             }
         }
     }
-    
+
     // MARK: - Delete Actions
-    
+
     /**
      * Öffnet den Lösch-Dialog.
      */
     fun openDeleteDialog() {
         _uiState.update { it.copy(showDeleteDialog = true) }
     }
-    
+
     /**
      * Schließt den Lösch-Dialog.
      */
     fun closeDeleteDialog() {
         _uiState.update { it.copy(showDeleteDialog = false) }
     }
-    
+
     /**
      * Löscht die Notiz.
      */
     fun deleteNote() {
         val currentNote = _uiState.value.note ?: return
-        
+
         viewModelScope.launch {
             try {
                 if (currentNote.id != 0L) {
                     noteRepository.deleteNote(currentNote.id)
                 }
-                
-                _uiState.update { 
+
+                _uiState.update {
                     it.copy(
                         showDeleteDialog = false,
                         isDeleted = true
                     )
                 }
             } catch (e: Exception) {
-                _uiState.update { 
-                    it.copy(
-                        showDeleteDialog = false,
-                        errorMessage = "Fehler beim Löschen: ${e.message}"
-                    )
-                }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Löschen: ${e.message}") }
             }
         }
     }
-    
+
+    // MARK: - Reminder (T-017)
+
+    /**
+     * Öffnet den Reminder-Dialog.
+     */
+    fun openReminderDialog() {
+        _uiState.update { it.copy(showReminderDialog = true) }
+    }
+
+    /**
+     * Schließt den Reminder-Dialog.
+     */
+    fun closeReminderDialog() {
+        _uiState.update { it.copy(showReminderDialog = false) }
+    }
+
+    /**
+     * Speichert einen Reminder.
+     * Falls die Notiz noch keine ID hat, wird sie vorher erstellt.
+     */
+    fun saveReminder(reminderAt: LocalDateTime) {
+        if (reminderAt.isBefore(LocalDateTime.now())) {
+            _uiState.update { it.copy(errorMessage = "Reminder darf nicht in der Vergangenheit liegen.") }
+            return
+        }
+
+        val state = _uiState.value
+        val note = state.note ?: return
+
+        viewModelScope.launch {
+            try {
+                // Sicherstellen, dass eine ID existiert
+                val ensuredId: Long =
+                    if (note.id == 0L) {
+                        val createdId = noteRepository.createNote(
+                            note.copy(
+                                title = state.title.ifBlank { null },
+                                body = state.body,
+                                updatedAt = LocalDateTime.now()
+                            )
+                        )
+                        val saved = noteRepository.getNoteByIdOnce(createdId)
+                        _uiState.update { it.copy(isNewNote = false, note = saved) }
+                        createdId
+                    } else note.id
+
+                // Reminder in DB setzen
+                noteRepository.setReminder(ensuredId, reminderAt)
+
+                // UI updaten
+                val newNote = (_uiState.value.note ?: note).copy(
+                    reminderAt = reminderAt,
+                    updatedAt = LocalDateTime.now()
+                )
+
+                _uiState.update { it.copy(note = newNote, showReminderDialog = false) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Fehler beim Setzen des Reminders: ${e.message}") }
+            }
+        }
+    }
+
+    /**
+     * Löscht den Reminder (setzt reminderAt = null).
+     */
+    fun deleteReminder() {
+        val note = _uiState.value.note ?: return
+
+        if (note.id == 0L) {
+            _uiState.update { it.copy(showReminderDialog = false) }
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                noteRepository.setReminder(note.id, null)
+
+                val updated = note.copy(
+                    reminderAt = null,
+                    updatedAt = LocalDateTime.now()
+                )
+
+                _uiState.update { it.copy(note = updated, showReminderDialog = false) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Fehler beim Löschen des Reminders: ${e.message}") }
+            }
+        }
+    }
+
     // MARK: - Navigation
-    
+
     /**
      * Speichert vor dem Zurücknavigieren.
      */
@@ -485,30 +566,28 @@ class NoteDetailViewModel(
         autoSaveJob?.cancel()
         saveNote()
     }
-    
+
     // MARK: - Error Handling
-    
+
     /**
      * Löscht die Fehlermeldung.
      */
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
     }
-    
+
     // MARK: - Companion
-    
+
     companion object {
         /**
          * Debounce-Verzögerung für Auto-Save in Millisekunden.
          */
         const val DEBOUNCE_DELAY_MS = 500L
-        
+
         /**
          * Factory für ViewModel-Erstellung.
          */
-        fun provideFactory(
-            noteRepository: NoteRepository
-        ): ViewModelProvider.Factory = viewModelFactory {
+        fun provideFactory(noteRepository: NoteRepository): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 NoteDetailViewModel(
                     noteRepository = noteRepository,
