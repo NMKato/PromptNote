@@ -68,6 +68,10 @@ val AccentInfoLight = Color(0xFF64B5F6)
 val FavoriteActive = Color(0xFFFFD700)
 val FavoriteInactive = Color(0xFF9CA3AF)
 
+// MARK: - Reminder Color
+val ReminderActive = Color(0xFF2196F3)  // Blau fuer aktive Reminder
+val ReminderInactive = Color(0xFF9CA3AF)
+
 // MARK: - Material 3 Theme Colors (Dark)
 val PrimaryDark = MoodCreative
 val OnPrimaryDark = Color.White
