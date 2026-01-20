@@ -32,9 +32,15 @@ interface NoteRepository {
     fun getAllNotes(): Flow<List<Note>>
     
     /**
-     * Holt eine einzelne Notiz als Flow (für Echtzeit-Updates).
+     * Holt eine einzelne Notiz als Flow (fuer Echtzeit-Updates).
      */
     fun getNoteById(noteId: Long): Flow<Note?>
+    
+    /**
+     * Holt eine einzelne Notiz einmalig (suspend function).
+     * Verwendet fuer Operationen die keinen Flow benoetigen.
+     */
+    suspend fun getNoteByIdOnce(noteId: Long): Note?
     
     /**
      * Sucht Notizen nach Suchbegriff.
@@ -98,9 +104,20 @@ interface NoteRepository {
     suspend fun updateNote(note: Note)
     
     /**
-     * Löscht eine Notiz.
+     * Löscht eine Notiz anhand der ID.
      */
     suspend fun deleteNote(noteId: Long)
+    
+    /**
+     * Löscht eine Notiz (Überladung für Swipe-Delete).
+     */
+    suspend fun deleteNote(note: Note)
+    
+    /**
+     * Fügt eine Notiz ein (für Undo-Funktion).
+     * @return Die ID der eingefügten Notiz
+     */
+    suspend fun insertNote(note: Note): Long
     
     /**
      * Setzt den Favoriten-Status einer Notiz.

@@ -51,6 +51,10 @@ class NoteRepositoryImpl(
         }
     }
     
+    override suspend fun getNoteByIdOnce(noteId: Long): Note? {
+        return noteDao.getNoteWithTagsById(noteId)?.toDomain()
+    }
+    
     override fun searchNotes(query: String): Flow<List<Note>> {
         return noteDao.searchNotes(query).map { entities ->
             entities.map { it.toDomain() }
@@ -135,6 +139,24 @@ class NoteRepositoryImpl(
     override suspend fun deleteNote(noteId: Long) {
         // CrossRefs werden durch CASCADE automatisch gelöscht
         noteDao.deleteNoteById(noteId)
+    }
+    
+    override suspend fun deleteNote(note: Note) {
+        deleteNote(note.id)
+    }
+    
+    override suspend fun insertNote(note: Note): Long {
+        val entity = note.toEntity()
+        val noteId = noteDao.insertNote(entity)
+        
+        // Tags verknuepfen falls vorhanden
+        note.tags.forEach { tag ->
+            tagDao.insertNoteTagCrossRef(
+                NoteTagCrossRef(noteId = noteId, tagId = tag.id)
+            )
+        }
+        
+        return noteId
     }
     
     override suspend fun setFavorite(noteId: Long, isFavorite: Boolean) {
