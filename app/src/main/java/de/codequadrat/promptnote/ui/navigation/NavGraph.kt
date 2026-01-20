@@ -6,6 +6,10 @@
  *
  * Beschreibung: Navigation Graph für PromptNote.
  * Definiert alle Routes und Screen-Composables.
+ *
+ * ✅ Anpassung:
+ * - NoteRepositoryImpl benötigt jetzt Context (für Reminder/AlarmManager)
+ * - Reminder Screen ist eingebunden (T-017)
  */
 
 package de.codequadrat.promptnote.ui.navigation
@@ -34,12 +38,16 @@ import de.codequadrat.promptnote.ui.screens.home.HomeScreen
 import de.codequadrat.promptnote.ui.screens.home.HomeViewModel
 import de.codequadrat.promptnote.ui.screens.notedetail.NoteDetailScreen
 import de.codequadrat.promptnote.ui.screens.notedetail.NoteDetailViewModel
-import de.codequadrat.promptnote.ui.screens.onboarding.OnboardingScreen
-import de.codequadrat.promptnote.ui.screens.onboarding.OnboardingViewModel
 import de.codequadrat.promptnote.ui.screens.noteslist.NotesListScreen
 import de.codequadrat.promptnote.ui.screens.noteslist.NotesListViewModel
+import de.codequadrat.promptnote.ui.screens.onboarding.OnboardingScreen
+import de.codequadrat.promptnote.ui.screens.onboarding.OnboardingViewModel
 import de.codequadrat.promptnote.ui.screens.quickcapture.QuickCaptureScreen
 import de.codequadrat.promptnote.ui.screens.quickcapture.QuickCaptureViewModel
+
+// ✅ T-017: Reminder Screen + ViewModel
+import de.codequadrat.promptnote.ui.screens.reminder.ReminderScreen
+import de.codequadrat.promptnote.ui.screens.reminder.ReminderViewModel
 
 // MARK: - NavGraph
 /**
@@ -59,20 +67,29 @@ fun NavGraph(
     val context = LocalContext.current
     val userPreferencesDataStore = remember { UserPreferencesDataStore.getInstance(context) }
     val database = remember { PromptNoteDatabase.getInstance(context) }
-    val noteRepository = remember { NoteRepositoryImpl(database.noteDao(), database.tagDao()) }
-    
+
+    // ✅ Repository braucht jetzt Context (für ReminderScheduler/AlarmManager)
+    val noteRepository = remember {
+        NoteRepositoryImpl(
+            context = context.applicationContext,
+            noteDao = database.noteDao(),
+            tagDao = database.tagDao()
+        )
+    }
+
     NavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier
     ) {
+
         // MARK: - Onboarding
-        
+
         composable(route = Screen.Onboarding.route) {
             val viewModel: OnboardingViewModel = viewModel(
                 factory = OnboardingViewModel.provideFactory(userPreferencesDataStore)
             )
-            
+
             OnboardingScreen(
                 viewModel = viewModel,
                 onOnboardingComplete = {
@@ -82,14 +99,14 @@ fun NavGraph(
                 }
             )
         }
-        
+
         // MARK: - Bottom Navigation Screens
-        
+
         composable(route = Screen.Home.route) {
             val viewModel: HomeViewModel = viewModel(
                 factory = HomeViewModel.provideFactory(noteRepository, userPreferencesDataStore)
             )
-            
+
             HomeScreen(
                 viewModel = viewModel,
                 onNoteClick = { noteId ->
@@ -103,12 +120,12 @@ fun NavGraph(
                 }
             )
         }
-        
+
         composable(route = Screen.Notes.route) {
             val viewModel: NotesListViewModel = viewModel(
                 factory = NotesListViewModel.provideFactory(noteRepository)
             )
-            
+
             NotesListScreen(
                 viewModel = viewModel,
                 onNoteClick = { noteId ->
@@ -116,15 +133,21 @@ fun NavGraph(
                 }
             )
         }
-        
+
+        // ✅ T-017: Reminders Screen (anstatt Placeholder)
         composable(route = Screen.Reminders.route) {
-            // Placeholder - wird in T-017 implementiert
-            PlaceholderScreen(
-                title = "Reminder",
-                subtitle = "Notizen mit aktiven Erinnerungen"
+            val viewModel: ReminderViewModel = viewModel(
+                factory = ReminderViewModel.provideFactory(noteRepository)
+            )
+
+            ReminderScreen(
+                viewModel = viewModel,
+                onNoteClick = { noteId ->
+                    navController.navigate(Screen.NoteDetail.createRoute(noteId))
+                }
             )
         }
-        
+
         composable(route = Screen.Settings.route) {
             // Placeholder - wird später implementiert
             PlaceholderScreen(
@@ -132,14 +155,14 @@ fun NavGraph(
                 subtitle = "App-Konfiguration"
             )
         }
-        
+
         // MARK: - Full Screen Destinations
-        
+
         composable(route = Screen.QuickCapture.route) {
             val viewModel: QuickCaptureViewModel = viewModel(
                 factory = QuickCaptureViewModel.provideFactory(noteRepository, userPreferencesDataStore)
             )
-            
+
             QuickCaptureScreen(
                 viewModel = viewModel,
                 onNavigateBack = {
@@ -151,7 +174,7 @@ fun NavGraph(
                 }
             )
         }
-        
+
         composable(
             route = Screen.NoteDetail.route,
             arguments = listOf(
@@ -164,18 +187,13 @@ fun NavGraph(
             val viewModel: NoteDetailViewModel = viewModel(
                 factory = NoteDetailViewModel.provideFactory(noteRepository)
             )
-            
+
             NoteDetailScreen(
                 viewModel = viewModel,
-                onNavigateBack = {
-                    navController.popBackStack()
-                },
-                onReminderClick = { noteId ->
-                    // TODO: Reminder-Screen navigieren (T-017)
-                }
+                onNavigateBack = { navController.popBackStack() }
             )
         }
-        
+
         composable(
             route = Screen.TagNotes.route,
             arguments = listOf(
@@ -185,6 +203,7 @@ fun NavGraph(
             )
         ) { backStackEntry ->
             val tagId = backStackEntry.arguments?.getLong(Screen.TagNotes.ARG_TAG_ID) ?: 0L
+
             // Placeholder - wird später implementiert
             PlaceholderScreen(
                 title = "Tag #$tagId",

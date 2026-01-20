@@ -3,18 +3,23 @@
     AndroidManifest.xml
     PromptNote
 
-    Created by Nikolas Kato on 19.01.26
-
-    Beschreibung: App-Manifest mit Permissions für Notifications,
-    Reminder (Alarm) und Voice Recording
+    Beschreibung:
+    - Permissions für Notifications, Exact Alarm, Boot, Voice Recording
+    - ReminderReceiver ist registriert (sonst kommt keine Notification)
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Permissions für MVP -->
+    <!-- Notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Exact Alarm (Android 12+) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- Optional: später für Re-Scheduling nach Reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Voice / Vibration -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -40,6 +45,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- ✅ WICHTIG: Receiver registrieren, sonst wird onReceive nie aufgerufen -->
+        <receiver
+            android:name=".reminder.ReminderReceiver"
+            android:exported="false" />
 
     </application>
 
