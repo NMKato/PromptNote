@@ -3,18 +3,26 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 19.01.26
+ * Updated: 20.01.26 - Screen Transitions mit AnimationTokens (T-019)
  *
- * Beschreibung: Navigation Graph für PromptNote.
- * Definiert alle Routes und Screen-Composables.
- *
- * ✅ Anpassung:
- * - NoteRepositoryImpl benötigt jetzt Context (für Reminder/AlarmManager)
- * - Reminder Screen ist eingebunden (T-017)
+ * Beschreibung: Navigation Graph mit animierten Screen-Transitions.
+ * Fade + Slide kombiniert fuer professionelles Gefuehl.
+ * Optimiert fuer 60fps.
  */
 
 package de.codequadrat.promptnote.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -45,16 +53,156 @@ import de.codequadrat.promptnote.ui.screens.onboarding.OnboardingScreen
 import de.codequadrat.promptnote.ui.screens.onboarding.OnboardingViewModel
 import de.codequadrat.promptnote.ui.screens.quickcapture.QuickCaptureScreen
 import de.codequadrat.promptnote.ui.screens.quickcapture.QuickCaptureViewModel
-
-// ✅ T-017: Reminder Screen + ViewModel
 import de.codequadrat.promptnote.ui.screens.reminder.ReminderScreen
 import de.codequadrat.promptnote.ui.screens.reminder.ReminderViewModel
+import de.codequadrat.promptnote.ui.theme.AnimationDuration
+import de.codequadrat.promptnote.ui.theme.AnimationEasing
 
-// MARK: - NavGraph
+// =============================================================================
+// MARK: - ANIMATION CONSTANTS
+// =============================================================================
+
+private val TRANSITION_DURATION = AnimationDuration.medium
+private val TRANSITION_DURATION_FAST = AnimationDuration.fast
+private const val SLIDE_OFFSET = 100
+
+// =============================================================================
+// MARK: - ENTER TRANSITIONS
+// =============================================================================
+
+/** Fade + Slide von rechts (Standard Navigation vorwaerts) */
+private fun enterSlideFromRight(): EnterTransition {
+    return fadeIn(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedDecelerate
+        )
+    ) + slideInHorizontally(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedDecelerate
+        ),
+        initialOffsetX = { SLIDE_OFFSET }
+    )
+}
+
+/** Fade + Slide von links (Back Navigation) */
+private fun enterSlideFromLeft(): EnterTransition {
+    return fadeIn(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedDecelerate
+        )
+    ) + slideInHorizontally(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedDecelerate
+        ),
+        initialOffsetX = { -SLIDE_OFFSET }
+    )
+}
+
+/** Fade + Slide von unten (Modal/Sheet/QuickCapture) */
+private fun enterSlideFromBottom(): EnterTransition {
+    return fadeIn(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedDecelerate
+        )
+    ) + slideInVertically(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedDecelerate
+        ),
+        initialOffsetY = { SLIDE_OFFSET }
+    )
+}
+
+/** Nur Fade (Tab-Wechsel in BottomNav) */
+private fun enterFadeOnly(): EnterTransition {
+    return fadeIn(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION_FAST,
+            easing = AnimationEasing.Standard
+        )
+    )
+}
+
+// =============================================================================
+// MARK: - EXIT TRANSITIONS
+// =============================================================================
+
+/** Fade + Slide nach links (Standard Navigation vorwaerts) */
+private fun exitSlideToLeft(): ExitTransition {
+    return fadeOut(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedAccelerate
+        )
+    ) + slideOutHorizontally(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedAccelerate
+        ),
+        targetOffsetX = { -SLIDE_OFFSET }
+    )
+}
+
+/** Fade + Slide nach rechts (Back Navigation) */
+private fun exitSlideToRight(): ExitTransition {
+    return fadeOut(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedAccelerate
+        )
+    ) + slideOutHorizontally(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedAccelerate
+        ),
+        targetOffsetX = { SLIDE_OFFSET }
+    )
+}
+
+/** Fade + Slide nach unten (Modal/Sheet schliessen) */
+private fun exitSlideToBottom(): ExitTransition {
+    return fadeOut(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedAccelerate
+        )
+    ) + slideOutVertically(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION,
+            easing = AnimationEasing.EmphasizedAccelerate
+        ),
+        targetOffsetY = { SLIDE_OFFSET }
+    )
+}
+
+/** Nur Fade (Tab-Wechsel in BottomNav) */
+private fun exitFadeOnly(): ExitTransition {
+    return fadeOut(
+        animationSpec = tween(
+            durationMillis = TRANSITION_DURATION_FAST,
+            easing = AnimationEasing.Standard
+        )
+    )
+}
+
+// =============================================================================
+// MARK: - NAV GRAPH
+// =============================================================================
+
 /**
- * Navigation Graph für die gesamte App.
+ * Navigation Graph mit animierten Screen-Transitions.
  *
- * @param navController NavHostController für Navigation
+ * Transitions:
+ * - Standard: Fade + Slide horizontal (vorwaerts/zurueck)
+ * - Bottom Tabs: Nur Fade (schnell, subtil)
+ * - Modal/Sheet: Fade + Slide vertikal (von/nach unten)
+ *
+ * @param navController NavHostController fuer Navigation
  * @param startDestination Start-Screen (Home oder Onboarding)
  * @param modifier Optionaler Modifier
  */
@@ -64,12 +212,12 @@ fun NavGraph(
     startDestination: String,
     modifier: Modifier = Modifier
 ) {
-    // Dependencies
+    // MARK: - Dependencies
+    
     val context = LocalContext.current
     val userPreferencesDataStore = remember { UserPreferencesDataStore.getInstance(context) }
     val database = remember { PromptNoteDatabase.getInstance(context) }
 
-    // Repository braucht jetzt Context (fuer ReminderScheduler/AlarmManager)
     val noteRepository = remember {
         NoteRepositoryImpl(
             context = context.applicationContext,
@@ -78,20 +226,32 @@ fun NavGraph(
         )
     }
     
-    // T-016: TagRepository
     val tagRepository = remember {
         TagRepositoryImpl(database.tagDao())
     }
 
+    // MARK: - NavHost
+    
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = modifier
+        modifier = modifier,
+        // Default Transitions fuer alle Screens
+        enterTransition = { enterSlideFromRight() },
+        exitTransition = { exitSlideToLeft() },
+        popEnterTransition = { enterSlideFromLeft() },
+        popExitTransition = { exitSlideToRight() }
     ) {
 
-        // MARK: - Onboarding
-
-        composable(route = Screen.Onboarding.route) {
+        // =================================================================
+        // MARK: - Onboarding (Slide von unten - erstes Erscheinen)
+        // =================================================================
+        
+        composable(
+            route = Screen.Onboarding.route,
+            enterTransition = { enterSlideFromBottom() },
+            exitTransition = { exitFadeOnly() }
+        ) {
             val viewModel: OnboardingViewModel = viewModel(
                 factory = OnboardingViewModel.provideFactory(userPreferencesDataStore)
             )
@@ -106,9 +266,17 @@ fun NavGraph(
             )
         }
 
-        // MARK: - Bottom Navigation Screens
-
-        composable(route = Screen.Home.route) {
+        // =================================================================
+        // MARK: - Bottom Navigation Screens (Fade only - schneller Wechsel)
+        // =================================================================
+        
+        composable(
+            route = Screen.Home.route,
+            enterTransition = { enterFadeOnly() },
+            exitTransition = { exitFadeOnly() },
+            popEnterTransition = { enterFadeOnly() },
+            popExitTransition = { exitFadeOnly() }
+        ) {
             val viewModel: HomeViewModel = viewModel(
                 factory = HomeViewModel.provideFactory(noteRepository, userPreferencesDataStore)
             )
@@ -127,7 +295,13 @@ fun NavGraph(
             )
         }
 
-        composable(route = Screen.Notes.route) {
+        composable(
+            route = Screen.Notes.route,
+            enterTransition = { enterFadeOnly() },
+            exitTransition = { exitFadeOnly() },
+            popEnterTransition = { enterFadeOnly() },
+            popExitTransition = { exitFadeOnly() }
+        ) {
             val viewModel: NotesListViewModel = viewModel(
                 factory = NotesListViewModel.provideFactory(noteRepository)
             )
@@ -140,8 +314,13 @@ fun NavGraph(
             )
         }
 
-        // ✅ T-017: Reminders Screen (anstatt Placeholder)
-        composable(route = Screen.Reminders.route) {
+        composable(
+            route = Screen.Reminders.route,
+            enterTransition = { enterFadeOnly() },
+            exitTransition = { exitFadeOnly() },
+            popEnterTransition = { enterFadeOnly() },
+            popExitTransition = { exitFadeOnly() }
+        ) {
             val viewModel: ReminderViewModel = viewModel(
                 factory = ReminderViewModel.provideFactory(noteRepository)
             )
@@ -154,17 +333,31 @@ fun NavGraph(
             )
         }
 
-        composable(route = Screen.Settings.route) {
-            // Placeholder - wird später implementiert
+        composable(
+            route = Screen.Settings.route,
+            enterTransition = { enterFadeOnly() },
+            exitTransition = { exitFadeOnly() },
+            popEnterTransition = { enterFadeOnly() },
+            popExitTransition = { exitFadeOnly() }
+        ) {
             PlaceholderScreen(
                 title = "Einstellungen",
                 subtitle = "App-Konfiguration"
             )
         }
 
-        // MARK: - Full Screen Destinations
+        // =================================================================
+        // MARK: - Full Screen Destinations (Slide Transitions)
+        // =================================================================
 
-        composable(route = Screen.QuickCapture.route) {
+        // QuickCapture: Slide von unten (Modal-Stil)
+        composable(
+            route = Screen.QuickCapture.route,
+            enterTransition = { enterSlideFromBottom() },
+            exitTransition = { exitSlideToBottom() },
+            popEnterTransition = { enterSlideFromBottom() },
+            popExitTransition = { exitSlideToBottom() }
+        ) {
             val viewModel: QuickCaptureViewModel = viewModel(
                 factory = QuickCaptureViewModel.provideFactory(noteRepository, userPreferencesDataStore)
             )
@@ -176,11 +369,11 @@ fun NavGraph(
                 },
                 onNoteSaved = { noteId ->
                     // Optional: Zur gespeicherten Notiz navigieren
-                    // navController.navigate(Screen.NoteDetail.createRoute(noteId))
                 }
             )
         }
 
+        // NoteDetail: Slide horizontal (Standard-Navigation)
         composable(
             route = Screen.NoteDetail.route,
             arguments = listOf(
@@ -188,7 +381,11 @@ fun NavGraph(
                     type = NavType.LongType
                     defaultValue = 0L
                 }
-            )
+            ),
+            enterTransition = { enterSlideFromRight() },
+            exitTransition = { exitSlideToLeft() },
+            popEnterTransition = { enterSlideFromLeft() },
+            popExitTransition = { exitSlideToRight() }
         ) {
             val viewModel: NoteDetailViewModel = viewModel(
                 factory = NoteDetailViewModel.provideFactory(noteRepository, tagRepository)
@@ -200,17 +397,21 @@ fun NavGraph(
             )
         }
 
+        // TagNotes: Slide horizontal (Standard-Navigation)
         composable(
             route = Screen.TagNotes.route,
             arguments = listOf(
                 navArgument(Screen.TagNotes.ARG_TAG_ID) {
                     type = NavType.LongType
                 }
-            )
+            ),
+            enterTransition = { enterSlideFromRight() },
+            exitTransition = { exitSlideToLeft() },
+            popEnterTransition = { enterSlideFromLeft() },
+            popExitTransition = { exitSlideToRight() }
         ) { backStackEntry ->
             val tagId = backStackEntry.arguments?.getLong(Screen.TagNotes.ARG_TAG_ID) ?: 0L
 
-            // Placeholder - wird später implementiert
             PlaceholderScreen(
                 title = "Tag #$tagId",
                 subtitle = "Notizen mit diesem Tag"
@@ -219,11 +420,10 @@ fun NavGraph(
     }
 }
 
+// =============================================================================
 // MARK: - Placeholder Screen
-/**
- * Placeholder Screen für noch nicht implementierte Screens.
- * Wird durch echte Implementierungen ersetzt.
- */
+// =============================================================================
+
 @Composable
 private fun PlaceholderScreen(
     title: String,
@@ -235,7 +435,7 @@ private fun PlaceholderScreen(
             .padding(16.dp),
         contentAlignment = Alignment.Center
     ) {
-        androidx.compose.foundation.layout.Column(
+        Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(

@@ -3,9 +3,10 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 19.01.26
+ * Updated: 20.01.26 - Ultra Thin Glass Design
  *
- * Beschreibung: Notiz-Karte für Listen-Anzeige.
- * Zeigt Titel, Preview, Mood-Badge, Favorit-Status und Timestamp.
+ * Beschreibung: Notiz-Karte fuer Listen-Anzeige.
+ * Glass Design mit Glow-Effekt und subtilen Borders.
  */
 
 package de.codequadrat.promptnote.ui.components
@@ -18,12 +19,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Star
@@ -35,26 +36,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
-import de.codequadrat.promptnote.ui.theme.BorderWidth
 import de.codequadrat.promptnote.ui.theme.FavoriteActive
 import de.codequadrat.promptnote.ui.theme.FavoriteInactive
-import de.codequadrat.promptnote.ui.theme.GlassBackgroundAlpha
-import de.codequadrat.promptnote.ui.theme.GlassBorderAlpha
-import de.codequadrat.promptnote.ui.theme.GlassWhite
-import de.codequadrat.promptnote.ui.theme.IconSize
-import de.codequadrat.promptnote.ui.theme.PromptNoteShapes
+import de.codequadrat.promptnote.ui.theme.GlassPrimary
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
+import de.codequadrat.promptnote.ui.theme.glassColors
 import de.codequadrat.promptnote.ui.theme.spacing
 
 // MARK: - NoteCard Composable
 /**
- * Notiz-Karte für Listen-Anzeige.
+ * Notiz-Karte fuer Listen-Anzeige mit Glass Design.
  *
  * @param title Notiz-Titel (optional)
  * @param body Notiz-Inhalt (Preview)
@@ -63,9 +62,9 @@ import de.codequadrat.promptnote.ui.theme.spacing
  * @param isFavorite Ob die Notiz favorisiert ist
  * @param hasReminder Ob die Notiz einen Reminder hat
  * @param tags Liste der Tags (optional)
- * @param onClick Click-Handler für die Karte
- * @param onFavoriteClick Click-Handler für Favorit-Toggle
- * @param modifier Modifier für das Layout
+ * @param onClick Click-Handler fuer die Karte
+ * @param onFavoriteClick Click-Handler fuer Favorit-Toggle
+ * @param modifier Modifier fuer das Layout
  */
 @Composable
 fun NoteCard(
@@ -80,29 +79,48 @@ fun NoteCard(
     onFavoriteClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val glassTheme = MaterialTheme.glassColors
+    val cardShape = RoundedCornerShape(16.dp)
+    
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PromptNoteShapes.noteCard)
-            .background(GlassWhite.copy(alpha = GlassBackgroundAlpha))
+            // Glow-Effekt basierend auf Mood
+            .shadow(
+                elevation = 8.dp,
+                shape = cardShape,
+                ambientColor = mood.color.copy(alpha = 0.2f),
+                spotColor = mood.color.copy(alpha = 0.15f)
+            )
+            .clip(cardShape)
+            // Glass Background
+            .background(
+                color = glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha)
+            )
+            // Gradient Border
             .border(
-                width = BorderWidth.thin,
-                color = GlassWhite.copy(alpha = GlassBorderAlpha),
-                shape = PromptNoteShapes.noteCard
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        mood.color.copy(alpha = 0.5f),
+                        glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha),
+                        mood.color.copy(alpha = 0.3f)
+                    )
+                ),
+                shape = cardShape
             )
             .clickable { onClick() }
     ) {
-        // MARK: - Mood-Akzent (linker Rand)
-        // Wichtig: NICHT matchParentSize() verwenden, sonst überschreibt es die width()
+        // MARK: - Mood Accent Strip (links)
         Box(
             modifier = Modifier
-                .width(BorderWidth.moodAccent)
-                .fillMaxHeight()
+                .width(4.dp)
+                .matchParentSize()
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             mood.color,
-                            mood.color.copy(alpha = 0.6f)
+                            mood.color.copy(alpha = 0.5f)
                         )
                     )
                 )
@@ -112,11 +130,11 @@ fun NoteCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = BorderWidth.moodAccent + MaterialTheme.spacing.medium)
+                .padding(start = 4.dp + 16.dp)  // Mood strip + padding
                 .padding(
-                    top = MaterialTheme.spacing.medium,
-                    end = MaterialTheme.spacing.medium,
-                    bottom = MaterialTheme.spacing.medium
+                    top = 16.dp,
+                    end = 16.dp,
+                    bottom = 16.dp
                 )
         ) {
             // MARK: - Header (Mood / Icons)
@@ -125,13 +143,13 @@ fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MoodChip(
+                GlassMoodChip(
                     mood = mood,
                     showLabel = false
                 )
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Reminder-Icon
@@ -139,8 +157,8 @@ fun NoteCard(
                         Icon(
                             imageVector = Icons.Default.Notifications,
                             contentDescription = "Hat Reminder",
-                            modifier = Modifier.size(IconSize.small),
-                            tint = MaterialTheme.colorScheme.primary
+                            modifier = Modifier.size(18.dp),
+                            tint = GlassPrimary
                         )
                     }
 
@@ -150,15 +168,15 @@ fun NoteCard(
                             imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                             contentDescription = if (isFavorite) "Favorit entfernen" else "Als Favorit markieren",
                             modifier = Modifier
-                                .size(IconSize.medium)
+                                .size(20.dp)
                                 .clickable { onFavoriteClick() },
-                            tint = if (isFavorite) FavoriteActive else FavoriteInactive
+                            tint = if (isFavorite) FavoriteActive else glassTheme.iconDefault
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // MARK: - Titel (optional)
             if (!title.isNullOrBlank()) {
@@ -166,23 +184,23 @@ fun NoteCard(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = glassTheme.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraSmall))
+                Spacer(modifier = Modifier.height(4.dp))
             }
 
             // MARK: - Body Preview
             Text(
                 text = body,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = glassTheme.textSecondary,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+            Spacer(modifier = Modifier.height(12.dp))
 
             // MARK: - Footer (Tags / Timestamp)
             Row(
@@ -192,18 +210,18 @@ fun NoteCard(
             ) {
                 // Tags (max 2 anzeigen)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     tags.take(2).forEach { tag ->
-                        TagChip(text = tag)
+                        GlassTagChip(text = tag)
                     }
 
                     if (tags.size > 2) {
                         Text(
                             text = "+${tags.size - 2}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = glassTheme.textTertiary
                         )
                     }
                 }
@@ -212,43 +230,88 @@ fun NoteCard(
                 Text(
                     text = timestamp,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = glassTheme.textTertiary
                 )
             }
         }
     }
 }
 
-// MARK: - TagChip Composable
+// MARK: - GlassMoodChip
 /**
- * Kleiner Tag-Chip für NoteCard.
+ * Mood Chip mit Glass Design.
  */
 @Composable
-private fun TagChip(
+fun GlassMoodChip(
+    mood: Mood,
+    showLabel: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val glassTheme = MaterialTheme.glassColors
+    
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(mood.color.copy(alpha = 0.15f))
+            .border(
+                width = 1.dp,
+                color = mood.color.copy(alpha = 0.3f),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = mood.icon,
+            style = MaterialTheme.typography.labelMedium
+        )
+        
+        if (showLabel) {
+            Text(
+                text = mood.displayName,
+                style = MaterialTheme.typography.labelSmall,
+                color = mood.color,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+// MARK: - GlassTagChip
+/**
+ * Tag Chip mit Glass Design.
+ */
+@Composable
+fun GlassTagChip(
     text: String,
     modifier: Modifier = Modifier
 ) {
+    val glassTheme = MaterialTheme.glassColors
+    
     Box(
         modifier = modifier
-            .clip(PromptNoteShapes.tagChip)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-            .padding(
-                horizontal = MaterialTheme.spacing.small,
-                vertical = MaterialTheme.spacing.extraSmall2
+            .clip(RoundedCornerShape(8.dp))
+            .background(glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha * 0.5f))
+            .border(
+                width = 0.5.dp,
+                color = glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha * 0.5f),
+                shape = RoundedCornerShape(8.dp)
             )
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
             text = "#$text",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = glassTheme.textSecondary
         )
     }
 }
 
 // MARK: - Previews
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFF0A0E1A)
 @Composable
-private fun NoteCardPreview() {
+private fun NoteCardDarkPreview() {
     PromptNoteTheme(darkTheme = true) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -256,7 +319,7 @@ private fun NoteCardPreview() {
         ) {
             NoteCard(
                 title = "Meeting Notizen",
-                body = "Wichtige Punkte aus dem heutigen Meeting:\n• Budget für Q2 besprochen\n• Neue Projektideen gesammelt",
+                body = "Wichtige Punkte aus dem heutigen Meeting:\n- Budget fuer Q2 besprochen\n- Neue Projektideen gesammelt",
                 mood = Mood.FOCUSED,
                 timestamp = "Vor 2 Stunden",
                 isFavorite = true,
@@ -267,8 +330,8 @@ private fun NoteCardPreview() {
             )
 
             NoteCard(
-                title = null,
-                body = "Eine schnelle Notiz ohne Titel. Manchmal braucht man einfach nur schnell etwas aufschreiben.",
+                title = "Kreative Idee",
+                body = "Was waere wenn wir die App mit AI-Features erweitern?",
                 mood = Mood.CREATIVE,
                 timestamp = "Gestern",
                 isFavorite = false,
@@ -277,7 +340,7 @@ private fun NoteCardPreview() {
             )
 
             NoteCard(
-                title = "Deadline nächste Woche!",
+                title = "Deadline naechste Woche!",
                 body = "Projekt muss bis Freitag fertig sein. Noch viel zu tun!",
                 mood = Mood.STRESSED,
                 timestamp = "Vor 5 Min",
@@ -290,7 +353,7 @@ private fun NoteCardPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFF8F9FC)
+@Preview(showBackground = true, backgroundColor = 0xFFF0F4FF)
 @Composable
 private fun NoteCardLightPreview() {
     PromptNoteTheme(darkTheme = false) {
@@ -300,7 +363,7 @@ private fun NoteCardLightPreview() {
         ) {
             NoteCard(
                 title = "Einkaufsliste",
-                body = "Milch, Brot, Käse, Äpfel, Bananen",
+                body = "Milch, Brot, Kaese, Aepfel, Bananen",
                 mood = Mood.NEUTRAL,
                 timestamp = "Heute",
                 onClick = { },
@@ -309,7 +372,7 @@ private fun NoteCardLightPreview() {
 
             NoteCard(
                 title = "Kreative Idee",
-                body = "Was wäre wenn wir die App mit AI-Features erweitern?",
+                body = "Eine App mit modernem Glass Design entwickeln!",
                 mood = Mood.CREATIVE,
                 timestamp = "Vor 1 Woche",
                 isFavorite = true,

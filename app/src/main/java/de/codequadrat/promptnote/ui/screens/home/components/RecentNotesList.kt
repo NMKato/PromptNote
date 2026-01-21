@@ -3,14 +3,18 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 20.01.26 - Ultra Thin Glass Design
  *
- * Beschreibung: Liste der zuletzt bearbeiteten Notizen für den Home-Screen.
+ * Beschreibung: Liste der zuletzt bearbeiteten Notizen mit Glass Design.
  */
 
 package de.codequadrat.promptnote.ui.screens.home.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,15 +23,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +36,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,15 +47,16 @@ import androidx.compose.ui.unit.sp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
 import de.codequadrat.promptnote.ui.theme.FavoriteActive
-import de.codequadrat.promptnote.ui.theme.FavoriteInactive
+import de.codequadrat.promptnote.ui.theme.GlassPrimary
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
+import de.codequadrat.promptnote.ui.theme.glassColors
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 // MARK: - RecentNotesList
 /**
- * Liste der zuletzt bearbeiteten Notizen.
+ * Liste der zuletzt bearbeiteten Notizen mit Glass Design.
  *
  * @param notes Liste der Notizen
  * @param onNoteClick Callback wenn auf eine Notiz geklickt wird
@@ -68,6 +72,8 @@ fun RecentNotesList(
     onSeeAllClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glassTheme = MaterialTheme.glassColors
+    
     Column(modifier = modifier.fillMaxWidth()) {
         // Header
         Row(
@@ -80,19 +86,19 @@ fun RecentNotesList(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.SemiBold
                 ),
-                color = MaterialTheme.colorScheme.onBackground
+                color = glassTheme.textPrimary
             )
             
             TextButton(onClick = onSeeAllClick) {
                 Text(
                     text = "Alle anzeigen",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = GlassPrimary
                 )
                 Icon(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = GlassPrimary,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -105,7 +111,7 @@ fun RecentNotesList(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             notes.forEach { note ->
-                RecentNoteCard(
+                GlassNoteCard(
                     note = note,
                     onClick = { onNoteClick(note.id) },
                     onFavoriteClick = { onFavoriteClick(note.id) }
@@ -115,24 +121,46 @@ fun RecentNotesList(
     }
 }
 
-// MARK: - RecentNoteCard
+// MARK: - GlassNoteCard
 /**
- * Karte für eine einzelne Notiz in der Liste.
+ * Karte fuer eine einzelne Notiz mit Glass Design.
  */
 @Composable
-private fun RecentNoteCard(
+private fun GlassNoteCard(
     note: Note,
     onClick: () -> Unit,
     onFavoriteClick: () -> Unit
 ) {
-    Card(
+    val glassTheme = MaterialTheme.glassColors
+    val cardShape = RoundedCornerShape(16.dp)
+    
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
+            // Subtle Glow
+            .shadow(
+                elevation = 4.dp,
+                shape = cardShape,
+                ambientColor = note.mood.color.copy(alpha = 0.1f),
+                spotColor = note.mood.color.copy(alpha = 0.05f)
+            )
+            .clip(cardShape)
+            // Glass Background
+            .background(
+                color = glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha)
+            )
+            // Subtle Border
+            .border(
+                width = 0.5.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        note.mood.color.copy(alpha = 0.3f),
+                        glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha * 0.5f)
+                    )
+                ),
+                shape = cardShape
+            )
+            .clickable { onClick() }
     ) {
         Row(
             modifier = Modifier
@@ -157,7 +185,7 @@ private fun RecentNoteCard(
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = FontWeight.Medium
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = glassTheme.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -168,32 +196,32 @@ private fun RecentNoteCard(
                     Text(
                         text = formatRelativeTime(note.updatedAt),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = glassTheme.textTertiary
                     )
                     
                     if (note.hasTags) {
                         Text(
-                            text = " · ",
+                            text = " - ",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = glassTheme.textTertiary
                         )
                         Text(
                             text = "${note.tags.size} Tags",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = glassTheme.textTertiary
                         )
                     }
                     
                     if (note.pointCount > 0) {
                         Text(
-                            text = " · ",
+                            text = " - ",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = glassTheme.textTertiary
                         )
                         Text(
                             text = "${note.pointCount} Punkte",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = glassTheme.textTertiary
                         )
                     }
                 }
@@ -206,8 +234,8 @@ private fun RecentNoteCard(
             ) {
                 Icon(
                     imageVector = if (note.isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = if (note.isFavorite) "Aus Favoriten entfernen" else "Zu Favoriten hinzufügen",
-                    tint = if (note.isFavorite) FavoriteActive else FavoriteInactive,
+                    contentDescription = if (note.isFavorite) "Aus Favoriten entfernen" else "Zu Favoriten hinzufuegen",
+                    tint = if (note.isFavorite) FavoriteActive else glassTheme.iconDefault,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -236,32 +264,25 @@ private fun formatRelativeTime(dateTime: LocalDateTime): String {
 }
 
 // MARK: - Previews
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFF0F4FF)
 @Composable
-private fun RecentNotesListPreview() {
-    PromptNoteTheme {
+private fun RecentNotesListLightPreview() {
+    PromptNoteTheme(darkTheme = false) {
         RecentNotesList(
             notes = listOf(
                 Note(
                     id = 1,
                     title = "Meeting Notes",
-                    body = "• Punkt 1\n• Punkt 2",
+                    body = "- Punkt 1\n- Punkt 2",
                     mood = Mood.FOCUSED,
                     isFavorite = true,
                     updatedAt = LocalDateTime.now().minusMinutes(5)
                 ),
                 Note(
                     id = 2,
-                    body = "Neue Idee für das Projekt",
+                    body = "Neue Idee fuer das Projekt",
                     mood = Mood.CREATIVE,
                     updatedAt = LocalDateTime.now().minusHours(2)
-                ),
-                Note(
-                    id = 3,
-                    title = "TODO Liste",
-                    body = "• Einkaufen\n• Sport\n• Lernen",
-                    mood = Mood.NEUTRAL,
-                    updatedAt = LocalDateTime.now().minusDays(1)
                 )
             ),
             onNoteClick = {},
@@ -272,7 +293,7 @@ private fun RecentNotesListPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFF0A0E1A)
 @Composable
 private fun RecentNotesListDarkPreview() {
     PromptNoteTheme(darkTheme = true) {
@@ -283,7 +304,14 @@ private fun RecentNotesListDarkPreview() {
                     title = "Abendnotiz",
                     body = "Gedanken zum Tag",
                     mood = Mood.STRESSED,
+                    isFavorite = true,
                     updatedAt = LocalDateTime.now().minusMinutes(30)
+                ),
+                Note(
+                    id = 2,
+                    body = "Kreative Idee",
+                    mood = Mood.CREATIVE,
+                    updatedAt = LocalDateTime.now().minusHours(1)
                 )
             ),
             onNoteClick = {},

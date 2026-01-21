@@ -3,18 +3,25 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 20.01.26 - T-019 Animationen (Press-Feedback, Swipe Reveal)
  *
- * Beschreibung: Swipeable Card-Komponente fuer Notizen.
- * Swipe-Left: Loeschen (rot)
- * Swipe-Right: Favorit Toggle (gelb)
+ * Beschreibung: Swipeable Card-Komponente mit animiertem Press-Feedback.
+ * Features:
+ * - Scale Animation bei Press (95%)
+ * - Swipe-Left: Loeschen mit Reveal Animation
+ * - Swipe-Right: Favorit Toggle mit Icon Animation
  */
 
 package de.codequadrat.promptnote.ui.screens.noteslist.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,8 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -40,27 +45,42 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
 import de.codequadrat.promptnote.ui.screens.notedetail.components.TagsRow
-import de.codequadrat.promptnote.ui.theme.MoodCreative
-import de.codequadrat.promptnote.ui.theme.MoodFocused
-import de.codequadrat.promptnote.ui.theme.MoodNeutral
-import de.codequadrat.promptnote.ui.theme.MoodStressed
+import de.codequadrat.promptnote.ui.theme.FavoriteActive
+import de.codequadrat.promptnote.ui.theme.GlassError
+import de.codequadrat.promptnote.ui.theme.glassColors
 import java.time.format.DateTimeFormatter
+
+// MARK: - Lokale Animation Konstanten
+
+private object SwipeAnimScale {
+    const val NORMAL = 1f
+    const val PRESSED = 0.96f
+}
+
+private const val ANIMATION_DURATION_FAST = 150
 
 // MARK: - SwipeableNoteCard
 
 /**
- * Swipeable Card fuer Notizen mit Loeschen und Favorit Gesten.
+ * Swipeable Card mit Press-Feedback und Swipe-Animationen.
  *
  * @param note Die anzuzeigende Notiz
  * @param onNoteClick Callback wenn Notiz getippt wird
@@ -82,14 +102,12 @@ fun SwipeableNoteCard(
         confirmValueChange = { dismissValue ->
             when (dismissValue) {
                 SwipeToDismissBoxValue.EndToStart -> {
-                    // Swipe nach links = Loeschen
                     onDelete()
                     true
                 }
                 SwipeToDismissBoxValue.StartToEnd -> {
-                    // Swipe nach rechts = Favorit Toggle
                     onToggleFavorite()
-                    false // Karte bleibt, nur Status aendert sich
+                    false
                 }
                 SwipeToDismissBoxValue.Settled -> false
             }
@@ -108,13 +126,13 @@ fun SwipeableNoteCard(
     SwipeToDismissBox(
         state = dismissState,
         backgroundContent = {
-            SwipeBackground(
+            AnimatedSwipeBackground(
                 dismissState = dismissState,
                 isFavorite = note.isFavorite
             )
         },
         content = {
-            NoteCardContent(
+            AnimatedGlassNoteCard(
                 note = note,
                 onClick = onNoteClick,
                 modifier = modifier
@@ -124,40 +142,69 @@ fun SwipeableNoteCard(
     )
 }
 
-// MARK: - Swipe Background
+// MARK: - Animated Swipe Background
 
 /**
- * Hintergrund der Swipe-Geste mit Icons und Farben.
+ * Animierter Hintergrund mit Reveal-Effekt und Icon-Animation.
  */
 @Composable
-private fun SwipeBackground(
+private fun AnimatedSwipeBackground(
     dismissState: SwipeToDismissBoxState,
     isFavorite: Boolean
 ) {
     val direction = dismissState.dismissDirection
+    val progress = dismissState.progress
     
-    // Hintergrundfarbe je nach Richtung
-    val color by animateColorAsState(
+    // Hintergrundfarbe mit Animation
+    val backgroundColor by animateColorAsState(
         targetValue = when (direction) {
-            SwipeToDismissBoxValue.EndToStart -> Color(0xFFFF5252) // Rot fuer Loeschen
-            SwipeToDismissBoxValue.StartToEnd -> Color(0xFFFFB300) // Gelb fuer Favorit
+            SwipeToDismissBoxValue.EndToStart -> GlassError
+            SwipeToDismissBoxValue.StartToEnd -> FavoriteActive
             else -> Color.Transparent
         },
-        label = "swipe_background_color"
+        animationSpec = tween(durationMillis = ANIMATION_DURATION_FAST),
+        label = "swipe_bg_color"
     )
     
-    // Icon Skalierung
-    val scale by animateFloatAsState(
-        targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.Settled) 0.75f else 1f,
+    // Icon Scale basierend auf Swipe-Progress
+    val iconScale by animateFloatAsState(
+        targetValue = when {
+            dismissState.targetValue == SwipeToDismissBoxValue.Settled -> 0.6f
+            progress > 0.3f -> 1.2f
+            else -> 0.8f + (progress * 1.3f)
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
         label = "swipe_icon_scale"
     )
+    
+    // Icon Rotation fuer Loeschen
+    val iconRotation by animateFloatAsState(
+        targetValue = when {
+            direction == SwipeToDismissBoxValue.EndToStart && progress > 0.5f -> -15f
+            else -> 0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "swipe_icon_rotation"
+    )
+    
+    // Background Alpha basierend auf Progress
+    val bgAlpha = when {
+        direction == SwipeToDismissBoxValue.Settled -> 0f
+        else -> (progress * 1.5f).coerceIn(0f, 0.9f)
+    }
     
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(12.dp))
-            .background(color)
-            .padding(horizontal = 20.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(backgroundColor.copy(alpha = bgAlpha))
+            .padding(horizontal = 24.dp),
         contentAlignment = when (direction) {
             SwipeToDismissBoxValue.EndToStart -> Alignment.CenterEnd
             SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
@@ -166,21 +213,34 @@ private fun SwipeBackground(
     ) {
         when (direction) {
             SwipeToDismissBoxValue.EndToStart -> {
-                // Loeschen Icon
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = "Loeschen",
                     tint = Color.White,
-                    modifier = Modifier.scale(scale)
+                    modifier = Modifier
+                        .size(28.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                            rotationZ = iconRotation
+                        }
                 )
             }
             SwipeToDismissBoxValue.StartToEnd -> {
-                // Favorit Icon
                 Icon(
                     imageVector = if (isFavorite) Icons.Outlined.StarOutline else Icons.Default.Star,
                     contentDescription = if (isFavorite) "Von Favoriten entfernen" else "Zu Favoriten",
                     tint = Color.White,
-                    modifier = Modifier.scale(scale)
+                    modifier = Modifier
+                        .size(28.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                            // Bounce bei Progress > 50%
+                            if (progress > 0.5f) {
+                                rotationZ = (progress - 0.5f) * 30f
+                            }
+                        }
                 )
             }
             else -> { }
@@ -188,91 +248,167 @@ private fun SwipeBackground(
     }
 }
 
-// MARK: - Note Card Content
+// MARK: - Animated Glass Note Card
 
 /**
- * Inhalt der Notiz-Card.
+ * Glass Note Card mit Press-Feedback Animation.
  */
 @Composable
-private fun NoteCardContent(
+private fun AnimatedGlassNoteCard(
     note: Note,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    val glassTheme = MaterialTheme.glassColors
+    val cardShape = RoundedCornerShape(16.dp)
+    
+    // Press State
+    var isPressed by remember { mutableStateOf(false) }
+    
+    // Scale Animation fuer Press-Feedback
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) SwipeAnimScale.PRESSED else SwipeAnimScale.NORMAL,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "card_press_scale"
+    )
+    
+    // Elevation Animation
+    val elevation by animateFloatAsState(
+        targetValue = if (isPressed) 2f else 6f,
+        animationSpec = tween(durationMillis = ANIMATION_DURATION_FAST),
+        label = "card_elevation"
+    )
+    
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            // Glow basierend auf Mood
+            .shadow(
+                elevation = elevation.dp,
+                shape = cardShape,
+                ambientColor = note.mood.color.copy(alpha = 0.15f),
+                spotColor = note.mood.color.copy(alpha = 0.1f)
+            )
+            .clip(cardShape)
+            // Glass Background
+            .background(
+                color = glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha)
+            )
+            // Gradient Border
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        note.mood.color.copy(alpha = 0.4f),
+                        glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha),
+                        note.mood.color.copy(alpha = 0.2f)
+                    )
+                ),
+                shape = cardShape
+            )
+            // Press Detection
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        tryAwaitRelease()
+                        isPressed = false
+                    },
+                    onTap = { onClick() }
+                )
+            }
     ) {
+        // Mood Accent Strip mit Animation
+        Box(
+            modifier = Modifier
+                .size(4.dp, 100.dp)
+                .align(Alignment.CenterStart)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            note.mood.color,
+                            note.mood.color.copy(alpha = 0.4f)
+                        )
+                    )
+                )
+        )
+        
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(start = 4.dp + 16.dp)
+                .padding(top = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // MARK: Header Row (Titel + Favorit)
-            
+            // MARK: Header Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Titel
                 Text(
                     text = note.title?.ifEmpty { "Ohne Titel" } ?: "Ohne Titel",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = glassTheme.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 
-                // Favorit Icon
                 if (note.isFavorite) {
+                    // Animiertes Favorit-Icon
+                    val favoriteScale by animateFloatAsState(
+                        targetValue = if (note.isFavorite) 1f else 0.8f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "favorite_icon_scale"
+                    )
+                    
                     Icon(
                         imageVector = Icons.Default.Star,
                         contentDescription = "Favorit",
-                        tint = Color(0xFFFFB300),
-                        modifier = Modifier.size(20.dp)
+                        tint = FavoriteActive,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .scale(favoriteScale)
                     )
                 }
             }
             
             // MARK: Body Preview
-            
             if (note.body.isNotEmpty()) {
                 Text(
                     text = note.body,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    color = glassTheme.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             
-            // MARK: Meta Row (Mood + Tags + Datum)
-            
+            // MARK: Meta Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Mood Chip + Tags
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    MoodChip(mood = note.mood)
+                    GlassMoodChip(mood = note.mood)
                     
-                    // Tags anzeigen (max 2)
                     if (note.tags.isNotEmpty()) {
                         TagsRow(
                             tags = note.tags,
@@ -281,46 +417,41 @@ private fun NoteCardContent(
                     }
                 }
                 
-                // Datum
                 Text(
                     text = note.updatedAt.format(
                         DateTimeFormatter.ofPattern("dd.MM.yy")
                     ),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    color = glassTheme.textTertiary
                 )
             }
         }
     }
 }
 
-// MARK: - Mood Chip
+// MARK: - Glass Mood Chip
 
-/**
- * Kleiner Chip fuer die Mood-Anzeige.
- */
 @Composable
-private fun MoodChip(
+private fun GlassMoodChip(
     mood: Mood,
     modifier: Modifier = Modifier
 ) {
-    val (backgroundColor, emoji) = when (mood) {
-        Mood.FOCUSED -> MoodFocused.copy(alpha = 0.15f) to "🎯"
-        Mood.CREATIVE -> MoodCreative.copy(alpha = 0.15f) to "💡"
-        Mood.STRESSED -> MoodStressed.copy(alpha = 0.15f) to "⚡"
-        Mood.NEUTRAL -> MoodNeutral.copy(alpha = 0.15f) to "😌"
-    }
-    
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(backgroundColor)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(mood.color.copy(alpha = 0.15f))
+            .border(
+                width = 0.5.dp,
+                color = mood.color.copy(alpha = 0.3f),
+                shape = RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(
-            text = "$emoji ${mood.displayName}",
+            text = "${mood.icon} ${mood.displayName}",
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            color = mood.color
         )
     }
 }

@@ -3,6 +3,7 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 20.01.26 - Ultra Thin Glass Design
  *
  * Beschreibung: Vollstaendige Notizliste mit Suche, Filter und Swipe-Gesten.
  * Features:
@@ -18,6 +19,7 @@ package de.codequadrat.promptnote.ui.screens.noteslist
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +53,7 @@ import de.codequadrat.promptnote.ui.screens.noteslist.components.EmptySearchStat
 import de.codequadrat.promptnote.ui.screens.noteslist.components.FilterChipsRow
 import de.codequadrat.promptnote.ui.screens.noteslist.components.SearchBar
 import de.codequadrat.promptnote.ui.screens.noteslist.components.SwipeableNoteCard
+import de.codequadrat.promptnote.ui.theme.glassColors
 
 // MARK: - NotesListScreen
 
@@ -72,6 +76,7 @@ fun NotesListScreen(
     val notes by viewModel.notes.collectAsState()
     val filterState by viewModel.filterState.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
+    val glassTheme = MaterialTheme.glassColors
     
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -96,6 +101,7 @@ fun NotesListScreen(
     
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             NotesListTopBar(
                 noteCount = notes.size,
@@ -109,6 +115,7 @@ fun NotesListScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .padding(paddingValues)
         ) {
             // MARK: - Search Bar
@@ -166,7 +173,7 @@ fun NotesListScreen(
 // MARK: - TopBar
 
 /**
- * TopBar mit Titel und Notiz-Anzahl.
+ * TopBar mit Titel und Notiz-Anzahl (Glass Design).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -175,22 +182,29 @@ private fun NotesListTopBar(
     hasFilters: Boolean,
     scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior
 ) {
+    val glassTheme = MaterialTheme.glassColors
+    
     TopAppBar(
         title = {
             Column {
                 Text(
                     text = "Notizen",
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = glassTheme.textPrimary
                 )
                 if (hasFilters) {
                     Text(
                         text = "$noteCount Ergebnis${if (noteCount != 1) "se" else ""}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = glassTheme.textTertiary
                     )
                 }
             }
         },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.95f)
+        ),
         scrollBehavior = scrollBehavior
     )
 }
@@ -215,7 +229,7 @@ private fun NotesLazyColumn(
             start = 16.dp,
             end = 16.dp,
             top = 8.dp,
-            bottom = 88.dp // Platz fuer FAB
+            bottom = 88.dp
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

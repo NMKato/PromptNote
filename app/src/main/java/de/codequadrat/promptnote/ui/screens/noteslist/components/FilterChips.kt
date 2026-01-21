@@ -3,8 +3,9 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 20.01.26 - Ultra Thin Glass Design
  *
- * Beschreibung: Filter-Chips fuer Mood und Favoriten.
+ * Beschreibung: Filter-Chips mit Glass Design fuer Mood und Favoriten.
  * Features: Toggle-Verhalten, "X" zum Entfernen, visuelle Hervorhebung.
  */
 
@@ -12,8 +13,12 @@ package de.codequadrat.promptnote.ui.screens.noteslist.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,11 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,20 +37,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.ui.theme.FavoriteActive
-import de.codequadrat.promptnote.ui.theme.MoodCreative
-import de.codequadrat.promptnote.ui.theme.MoodFocused
-import de.codequadrat.promptnote.ui.theme.MoodNeutral
-import de.codequadrat.promptnote.ui.theme.MoodStressed
+import de.codequadrat.promptnote.ui.theme.glassColors
 
 // MARK: - FilterChipsRow
 
 /**
- * Horizontale Reihe mit allen Filter-Chips.
+ * Horizontale Reihe mit allen Filter-Chips (Glass Design).
  *
  * @param selectedMood Aktuell ausgewaehlter Mood (null = keiner)
  * @param favoritesOnly Ob Favoriten-Filter aktiv ist
@@ -73,7 +75,7 @@ fun FilterChipsRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Favoriten Filter
-        FavoriteFilterChip(
+        GlassFavoriteChip(
             isSelected = favoritesOnly,
             onClick = onFavoritesClick
         )
@@ -82,7 +84,7 @@ fun FilterChipsRow(
         
         // Mood Filter Chips
         Mood.entries.forEach { mood ->
-            MoodFilterChip(
+            GlassMoodChip(
                 mood = mood,
                 isSelected = selectedMood == mood,
                 onClick = { onMoodClick(mood) }
@@ -91,125 +93,161 @@ fun FilterChipsRow(
     }
 }
 
-// MARK: - FavoriteFilterChip
+// MARK: - GlassFavoriteChip
 
 /**
- * Filter-Chip fuer Favoriten.
+ * Glass Filter-Chip fuer Favoriten.
  */
 @Composable
-private fun FavoriteFilterChip(
+private fun GlassFavoriteChip(
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val containerColor by animateColorAsState(
+    val glassTheme = MaterialTheme.glassColors
+    val chipShape = RoundedCornerShape(12.dp)
+    
+    val backgroundColor by animateColorAsState(
         targetValue = if (isSelected) {
             FavoriteActive.copy(alpha = 0.15f)
         } else {
-            MaterialTheme.colorScheme.surfaceVariant
+            glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha * 0.5f)
         },
         animationSpec = tween(200),
-        label = "favorite_chip_color"
+        label = "favorite_chip_bg"
     )
     
-    FilterChip(
-        selected = isSelected,
-        onClick = onClick,
-        label = {
-            Text(
-                text = "Favoriten",
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-            )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            FavoriteActive.copy(alpha = 0.4f)
+        } else {
+            glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha * 0.5f)
         },
-        leadingIcon = {
+        animationSpec = tween(200),
+        label = "favorite_chip_border"
+    )
+    
+    Box(
+        modifier = modifier
+            .clip(chipShape)
+            .background(backgroundColor)
+            .border(
+                width = 1.dp,
+                color = borderColor,
+                shape = chipShape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Icon(
                 imageVector = Icons.Default.Star,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = if (isSelected) FavoriteActive else MaterialTheme.colorScheme.onSurfaceVariant
+                modifier = Modifier.size(16.dp),
+                tint = if (isSelected) FavoriteActive else glassTheme.iconDefault
             )
-        },
-        trailingIcon = if (isSelected) {
-            {
+            
+            Text(
+                text = "Favoriten",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                color = if (isSelected) FavoriteActive else glassTheme.textSecondary
+            )
+            
+            if (isSelected) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Filter entfernen",
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(14.dp),
+                    tint = FavoriteActive
                 )
             }
-        } else null,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = containerColor,
-            selectedLabelColor = FavoriteActive,
-            selectedLeadingIconColor = FavoriteActive
-        ),
-        modifier = modifier
-    )
+        }
+    }
 }
 
-// MARK: - MoodFilterChip
+// MARK: - GlassMoodChip
 
 /**
- * Filter-Chip fuer einen Mood.
+ * Glass Filter-Chip fuer einen Mood.
  */
 @Composable
-private fun MoodFilterChip(
+private fun GlassMoodChip(
     mood: Mood,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val moodColor = getMoodColor(mood)
+    val glassTheme = MaterialTheme.glassColors
+    val chipShape = RoundedCornerShape(12.dp)
     
-    val containerColor by animateColorAsState(
+    val backgroundColor by animateColorAsState(
         targetValue = if (isSelected) {
-            moodColor.copy(alpha = 0.15f)
+            mood.color.copy(alpha = 0.15f)
         } else {
-            MaterialTheme.colorScheme.surfaceVariant
+            glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha * 0.5f)
         },
         animationSpec = tween(200),
-        label = "mood_chip_color"
+        label = "mood_chip_bg"
     )
     
-    FilterChip(
-        selected = isSelected,
-        onClick = onClick,
-        label = {
-            Text(
-                text = mood.displayName,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-            )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            mood.color.copy(alpha = 0.4f)
+        } else {
+            glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha * 0.5f)
         },
-        leadingIcon = {
+        animationSpec = tween(200),
+        label = "mood_chip_border"
+    )
+    
+    Box(
+        modifier = modifier
+            .clip(chipShape)
+            .background(backgroundColor)
+            .border(
+                width = 1.dp,
+                color = borderColor,
+                shape = chipShape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Text(
                 text = mood.icon,
-                modifier = Modifier.padding(end = 2.dp)
+                style = MaterialTheme.typography.labelMedium
             )
-        },
-        trailingIcon = if (isSelected) {
-            {
+            
+            Text(
+                text = mood.displayName,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                color = if (isSelected) mood.color else glassTheme.textSecondary
+            )
+            
+            if (isSelected) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = "Filter entfernen",
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(14.dp),
+                    tint = mood.color
                 )
             }
-        } else null,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            selectedContainerColor = containerColor,
-            selectedLabelColor = moodColor,
-            selectedLeadingIconColor = moodColor
-        ),
-        modifier = modifier
-    )
+        }
+    }
 }
 
 // MARK: - Active Filters Row
 
 /**
- * Zeigt aktive Filter als Chips an (zum schnellen Entfernen).
+ * Zeigt aktive Filter als Glass Chips an (zum schnellen Entfernen).
  */
 @Composable
 fun ActiveFiltersRow(
@@ -221,6 +259,7 @@ fun ActiveFiltersRow(
     onClearFavorites: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glassTheme = MaterialTheme.glassColors
     val hasActiveFilters = searchQuery.isNotBlank() || selectedMood != null || favoritesOnly
     
     if (!hasActiveFilters) return
@@ -235,12 +274,12 @@ fun ActiveFiltersRow(
         Text(
             text = "Aktive Filter:",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = glassTheme.textTertiary
         )
         
         // Such-Filter Chip
         if (searchQuery.isNotBlank()) {
-            ActiveFilterChip(
+            GlassActiveFilterChip(
                 label = "\"$searchQuery\"",
                 onRemove = onClearSearch
             )
@@ -248,17 +287,17 @@ fun ActiveFiltersRow(
         
         // Mood-Filter Chip
         if (selectedMood != null) {
-            ActiveFilterChip(
+            GlassActiveFilterChip(
                 label = "${selectedMood.icon} ${selectedMood.displayName}",
                 onRemove = onClearMood,
-                color = getMoodColor(selectedMood)
+                color = selectedMood.color
             )
         }
         
         // Favoriten-Filter Chip
         if (favoritesOnly) {
-            ActiveFilterChip(
-                label = "⭐ Favoriten",
+            GlassActiveFilterChip(
+                label = "Favoriten",
                 onRemove = onClearFavorites,
                 color = FavoriteActive
             )
@@ -266,53 +305,49 @@ fun ActiveFiltersRow(
     }
 }
 
-// MARK: - ActiveFilterChip
+// MARK: - GlassActiveFilterChip
 
 /**
- * Chip fuer einen aktiven Filter mit "X" zum Entfernen.
+ * Glass Chip fuer einen aktiven Filter mit "X" zum Entfernen.
  */
 @Composable
-private fun ActiveFilterChip(
+private fun GlassActiveFilterChip(
     label: String,
     onRemove: () -> Unit,
     color: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
-    FilterChip(
-        selected = true,
-        onClick = onRemove,
-        label = {
+    val glassTheme = MaterialTheme.glassColors
+    val chipShape = RoundedCornerShape(10.dp)
+    
+    Box(
+        modifier = modifier
+            .clip(chipShape)
+            .background(color.copy(alpha = 0.15f))
+            .border(
+                width = 0.5.dp,
+                color = color.copy(alpha = 0.3f),
+                shape = chipShape
+            )
+            .clickable(onClick = onRemove)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall
+                style = MaterialTheme.typography.labelSmall,
+                color = color
             )
-        },
-        trailingIcon = {
+            
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Filter entfernen",
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(12.dp),
+                tint = color
             )
-        },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = color.copy(alpha = 0.15f),
-            selectedLabelColor = color,
-            selectedTrailingIconColor = color
-        ),
-        modifier = modifier
-    )
-}
-
-// MARK: - Helper
-
-/**
- * Gibt die Farbe fuer einen Mood zurueck.
- */
-private fun getMoodColor(mood: Mood): Color {
-    return when (mood) {
-        Mood.FOCUSED -> MoodFocused
-        Mood.CREATIVE -> MoodCreative
-        Mood.STRESSED -> MoodStressed
-        Mood.NEUTRAL -> MoodNeutral
+        }
     }
 }

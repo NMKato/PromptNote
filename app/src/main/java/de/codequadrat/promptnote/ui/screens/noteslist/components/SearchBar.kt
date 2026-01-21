@@ -3,8 +3,9 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 20.01.26 - Ultra Thin Glass Design
  *
- * Beschreibung: Such-Eingabe Komponente fuer die Notizliste.
+ * Beschreibung: Such-Eingabe Komponente mit Glass Design.
  * Features: Debounce-Ready, Clear-Button, Fokus-Handling.
  */
 
@@ -28,7 +29,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -37,11 +37,13 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import de.codequadrat.promptnote.ui.theme.GlassPrimary
+import de.codequadrat.promptnote.ui.theme.glassColors
 
 // MARK: - SearchBar
 
 /**
- * Such-Eingabe fuer die Notizliste.
+ * Such-Eingabe fuer die Notizliste mit Glass Design.
  *
  * @param query Aktueller Suchbegriff
  * @param onQueryChange Callback bei Textaenderung
@@ -61,6 +63,7 @@ fun SearchBar(
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
+    val glassTheme = MaterialTheme.glassColors
     
     OutlinedTextField(
         value = query,
@@ -76,18 +79,14 @@ fun SearchBar(
             Text(
                 text = "Notizen durchsuchen...",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                color = glassTheme.textTertiary
             )
         },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Default.Search,
                 contentDescription = "Suchen",
-                tint = if (isActive) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
+                tint = if (isActive) GlassPrimary else glassTheme.iconDefault
             )
         },
         trailingIcon = {
@@ -96,27 +95,26 @@ fun SearchBar(
                 enter = fadeIn(),
                 exit = fadeOut()
             ) {
-                IconButton(
-                    onClick = {
-                        onClear()
-                        // Fokus behalten nach Clear
-                    }
-                ) {
+                IconButton(onClick = onClear) {
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = "Suche loeschen",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = glassTheme.iconDefault
                     )
                 }
             }
         },
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+            // Glass Style Colors
+            focusedBorderColor = GlassPrimary,
+            unfocusedBorderColor = glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha),
+            focusedContainerColor = glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha),
+            unfocusedContainerColor = glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha * 0.5f),
+            cursorColor = GlassPrimary,
+            focusedTextColor = glassTheme.textPrimary,
+            unfocusedTextColor = glassTheme.textPrimary
         ),
         keyboardOptions = KeyboardOptions(
             imeAction = ImeAction.Search
