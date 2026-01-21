@@ -4,13 +4,16 @@
  *
  * Created by Nikolas Kato on 19.01.26
  * Updated: 20.01.26 - Ultra Thin Glass Design
+ * Updated: 21.01.26 - Custom Icons statt Emojis
  *
  * Beschreibung: Notiz-Karte fuer Listen-Anzeige.
  * Glass Design mit Glow-Effekt und subtilen Borders.
+ * Verwendet Custom Icons aus drawable.
  */
 
 package de.codequadrat.promptnote.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,18 +41,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.ui.theme.FavoriteActive
-import de.codequadrat.promptnote.ui.theme.FavoriteInactive
-import de.codequadrat.promptnote.ui.theme.GlassPrimary
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
 import de.codequadrat.promptnote.ui.theme.glassColors
-import de.codequadrat.promptnote.ui.theme.spacing
 
 // MARK: - NoteCard Composable
 /**
@@ -111,10 +112,10 @@ fun NoteCard(
             )
             .clickable { onClick() }
     ) {
-        // MARK: - Mood Accent Strip (links)
+        // MARK: - Mood Accent Strip (links) - BREITER (8dp)
         Box(
             modifier = Modifier
-                .width(4.dp)
+                .width(8.dp)
                 .matchParentSize()
                 .background(
                     brush = Brush.verticalGradient(
@@ -130,7 +131,7 @@ fun NoteCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp + 16.dp)  // Mood strip + padding
+                .padding(start = 8.dp + 16.dp)  // Mood strip + padding
                 .padding(
                     top = 16.dp,
                     end = 16.dp,
@@ -152,13 +153,13 @@ fun NoteCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Reminder-Icon
+                    // Reminder-Icon - GROESSER und besser sichtbar
                     if (hasReminder) {
                         Icon(
                             imageVector = Icons.Default.Notifications,
                             contentDescription = "Hat Reminder",
-                            modifier = Modifier.size(18.dp),
-                            tint = GlassPrimary
+                            modifier = Modifier.size(24.dp),
+                            tint = glassTheme.textPrimary
                         )
                     }
 
@@ -168,7 +169,7 @@ fun NoteCard(
                             imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                             contentDescription = if (isFavorite) "Favorit entfernen" else "Als Favorit markieren",
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(24.dp)
                                 .clickable { onFavoriteClick() },
                             tint = if (isFavorite) FavoriteActive else glassTheme.iconDefault
                         )
@@ -178,14 +179,14 @@ fun NoteCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // MARK: - Titel (optional)
+            // MARK: - Titel (optional) - MEHRZEILIG (max 2 Zeilen)
             if (!title.isNullOrBlank()) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = glassTheme.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -240,6 +241,7 @@ fun NoteCard(
 // MARK: - GlassMoodChip
 /**
  * Mood Chip mit Glass Design.
+ * Verwendet Custom Icon aus drawable.
  */
 @Composable
 fun GlassMoodChip(
@@ -247,8 +249,6 @@ fun GlassMoodChip(
     showLabel: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val glassTheme = MaterialTheme.glassColors
-    
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -262,9 +262,12 @@ fun GlassMoodChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = mood.icon,
-            style = MaterialTheme.typography.labelMedium
+        // Custom Mood Icon (Original PNG mit Details)
+        Image(
+            painter = painterResource(id = mood.iconResId),
+            contentDescription = mood.displayName,
+            modifier = Modifier.size(36.dp),
+            contentScale = ContentScale.Fit
         )
         
         if (showLabel) {

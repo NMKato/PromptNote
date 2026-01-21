@@ -11,6 +11,7 @@
 
 package de.codequadrat.promptnote.ui.screens.home.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,10 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
 import de.codequadrat.promptnote.ui.theme.glassColors
@@ -132,9 +134,12 @@ fun MoodHeader(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = currentMood.icon,
-                        fontSize = 28.sp
+                    // Custom Mood Icon (Original PNG mit Details)
+                    Image(
+                        painter = painterResource(id = currentMood.iconResId),
+                        contentDescription = currentMood.displayName,
+                        modifier = Modifier.size(48.dp),
+                        contentScale = ContentScale.Fit
                     )
                 }
                 

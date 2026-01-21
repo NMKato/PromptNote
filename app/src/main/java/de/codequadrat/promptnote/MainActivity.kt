@@ -3,13 +3,15 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 19.01.26
+ * Updated: 21.01.26 - Theme Toggle Support + System Splash deaktiviert
  *
  * Beschreibung:
  * - Haupt-Activity der App
  * - Setzt Compose Content + Theme
  * - Fragt Notification-Permission an (Android 13+)
- * - Deep-Link Handling fuer Reminder Notifications
- * - Start-Destination abhaengig vom Onboarding-Status
+ * - Deep-Link Handling für Reminder Notifications
+ * - Start-Destination abhängig vom Onboarding-Status
+ * - Dynamisches Theme basierend auf User-Einstellungen
  */
 
 package de.codequadrat.promptnote
@@ -27,6 +29,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -77,14 +80,7 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
 
         setContent {
-            PromptNoteTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    PromptNoteApp(deepLinkNoteId = deepLinkNoteId)
-                }
-            }
+            PromptNoteRoot(deepLinkNoteId = deepLinkNoteId)
         }
     }
     
@@ -104,6 +100,40 @@ class MainActivity : ComponentActivity() {
                 deepLinkNoteId = noteId
                 android.util.Log.d("MainActivity", "Deep-Link noteId: $noteId")
             }
+        }
+    }
+}
+
+// MARK: - Root Composable (mit Theme)
+/**
+ * Root Composable das Theme basierend auf User-Einstellungen setzt.
+ * Muss ausserhalb von PromptNoteTheme sein um das Theme dynamisch zu aendern.
+ */
+@Composable
+fun PromptNoteRoot(deepLinkNoteId: Long? = null) {
+    val context = LocalContext.current
+    val userPreferencesDataStore = remember { UserPreferencesDataStore.getInstance(context) }
+    
+    // Beobachte Dark Mode Einstellung aus DataStore
+    // null = System, true = Dark, false = Light
+    val isDarkModeSetting by userPreferencesDataStore.isDarkMode.collectAsState(initial = null)
+    
+    // System Dark Mode Status
+    val isSystemDarkTheme = isSystemInDarkTheme()
+    
+    // Bestimme finales Dark Mode basierend auf Einstellung
+    val darkTheme = when (isDarkModeSetting) {
+        null -> isSystemDarkTheme  // System-Theme folgen
+        true -> true               // Immer Dark
+        false -> false             // Immer Light
+    }
+    
+    PromptNoteTheme(darkTheme = darkTheme) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            PromptNoteApp(deepLinkNoteId = deepLinkNoteId)
         }
     }
 }
@@ -164,12 +194,8 @@ fun PromptNoteApp(deepLinkNoteId: Long? = null) {
         return
     }
 
-    // Start-Destination bestimmen
-    val startDestination = if (hasCompletedOnboarding == true) {
-        Screen.Home.route
-    } else {
-        Screen.Onboarding.route
-    }
+    // Start-Destination bestimmen - Splash Screen zuerst
+    val startDestination = Screen.Splash.route
 
     val navController = rememberNavController()
     

@@ -3,13 +3,14 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
- * Updated: 20.01.26 - T-019 Animationen (Press-Feedback, Swipe Reveal)
+ * Updated: 21.01.26 - Farbstreifen 20dp, Previews hinzugefuegt
  *
  * Beschreibung: Swipeable Card-Komponente mit animiertem Press-Feedback.
  * Features:
- * - Scale Animation bei Press (95%)
+ * - Scale Animation bei Press (96%)
  * - Swipe-Left: Loeschen mit Reveal Animation
  * - Swipe-Right: Favorit Toggle mit Icon Animation
+ * - 20dp breiter Mood-Farbstreifen links
  */
 
 package de.codequadrat.promptnote.ui.screens.noteslist.components
@@ -19,17 +20,22 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -56,19 +62,25 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
+import de.codequadrat.promptnote.domain.model.Tag
 import de.codequadrat.promptnote.ui.screens.notedetail.components.TagsRow
 import de.codequadrat.promptnote.ui.theme.FavoriteActive
 import de.codequadrat.promptnote.ui.theme.GlassError
+import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
 import de.codequadrat.promptnote.ui.theme.glassColors
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-// MARK: - Lokale Animation Konstanten
+// MARK: - Konstanten
 
 private object SwipeAnimScale {
     const val NORMAL = 1f
@@ -76,6 +88,9 @@ private object SwipeAnimScale {
 }
 
 private const val ANIMATION_DURATION_FAST = 150
+
+/** Breite des Mood-Farbstreifens links */
+private val MOOD_STRIP_WIDTH = 20.dp
 
 // MARK: - SwipeableNoteCard
 
@@ -132,7 +147,7 @@ fun SwipeableNoteCard(
             )
         },
         content = {
-            AnimatedGlassNoteCard(
+            GlassNoteCardContent(
                 note = note,
                 onClick = onNoteClick,
                 modifier = modifier
@@ -236,7 +251,6 @@ private fun AnimatedSwipeBackground(
                         .graphicsLayer {
                             scaleX = iconScale
                             scaleY = iconScale
-                            // Bounce bei Progress > 50%
                             if (progress > 0.5f) {
                                 rotationZ = (progress - 0.5f) * 30f
                             }
@@ -248,13 +262,14 @@ private fun AnimatedSwipeBackground(
     }
 }
 
-// MARK: - Animated Glass Note Card
+// MARK: - Glass Note Card Content
 
 /**
  * Glass Note Card mit Press-Feedback Animation.
+ * Design: Weisser/Glass Hintergrund mit 20dp Mood-Farbstreifen links.
  */
 @Composable
-private fun AnimatedGlassNoteCard(
+fun GlassNoteCardContent(
     note: Note,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -282,37 +297,22 @@ private fun AnimatedGlassNoteCard(
         label = "card_elevation"
     )
     
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            // Glow basierend auf Mood
+            // Shadow
             .shadow(
                 elevation = elevation.dp,
                 shape = cardShape,
-                ambientColor = note.mood.color.copy(alpha = 0.15f),
-                spotColor = note.mood.color.copy(alpha = 0.1f)
+                ambientColor = Color.Black.copy(alpha = 0.1f),
+                spotColor = Color.Black.copy(alpha = 0.05f)
             )
             .clip(cardShape)
-            // Glass Background
-            .background(
-                color = glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha)
-            )
-            // Gradient Border
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        note.mood.color.copy(alpha = 0.4f),
-                        glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha),
-                        note.mood.color.copy(alpha = 0.2f)
-                    )
-                ),
-                shape = cardShape
-            )
             // Press Detection
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -325,62 +325,53 @@ private fun AnimatedGlassNoteCard(
                 )
             }
     ) {
-        // Mood Accent Strip mit Animation
+        // MARK: - Mood Accent Strip (20dp breit, volle Hoehe)
         Box(
             modifier = Modifier
-                .size(4.dp, 100.dp)
-                .align(Alignment.CenterStart)
+                .width(MOOD_STRIP_WIDTH)
+                .fillMaxHeight()
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             note.mood.color,
-                            note.mood.color.copy(alpha = 0.4f)
+                            note.mood.color.copy(alpha = 0.7f)
                         )
                     )
                 )
         )
         
+        // MARK: - Content Column (weisser/glass Hintergrund)
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp + 16.dp)
-                .padding(top = 16.dp, end = 16.dp, bottom = 16.dp),
+                .weight(1f)
+                .background(glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha))
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // MARK: Header Row
+            // MARK: Header Row (Titel + Favorit)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
+                // Titel - MEHRZEILIG (max 2 Zeilen)
                 Text(
                     text = note.title?.ifEmpty { "Ohne Titel" } ?: "Ohne Titel",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = glassTheme.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 
+                // Favorit Icon
                 if (note.isFavorite) {
-                    // Animiertes Favorit-Icon
-                    val favoriteScale by animateFloatAsState(
-                        targetValue = if (note.isFavorite) 1f else 0.8f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        ),
-                        label = "favorite_icon_scale"
-                    )
-                    
                     Icon(
                         imageVector = Icons.Default.Star,
                         contentDescription = "Favorit",
                         tint = FavoriteActive,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .scale(favoriteScale)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
@@ -396,7 +387,7 @@ private fun AnimatedGlassNoteCard(
                 )
             }
             
-            // MARK: Meta Row
+            // MARK: Meta Row (Mood Chip, Tags, Datum)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -436,7 +427,7 @@ private fun GlassMoodChip(
     mood: Mood,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    Row(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(mood.color.copy(alpha = 0.15f))
@@ -445,13 +436,102 @@ private fun GlassMoodChip(
                 color = mood.color.copy(alpha = 0.3f),
                 shape = RoundedCornerShape(10.dp)
             )
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        // Custom Mood Icon (Original PNG mit Details)
+        Image(
+            painter = painterResource(id = mood.iconResId),
+            contentDescription = mood.displayName,
+            modifier = Modifier.size(28.dp),
+            contentScale = ContentScale.Fit
+        )
         Text(
-            text = "${mood.icon} ${mood.displayName}",
+            text = mood.displayName,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
             color = mood.color
         )
+    }
+}
+
+// MARK: - Previews
+
+@Preview(showBackground = true, backgroundColor = 0xFFF0F4FF)
+@Composable
+private fun GlassNoteCardLightPreview() {
+    PromptNoteTheme(darkTheme = false) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Lange Titel Card - Kreativ
+            GlassNoteCardContent(
+                note = Note(
+                    id = 1,
+                    title = "PPSK Website redesign Modern Ultrathin Material Design System",
+                    body = "• Mit CMS\n• 3d animation\n• Responsive Design",
+                    mood = Mood.CREATIVE,
+                    isFavorite = true,
+                    updatedAt = LocalDateTime.now()
+                ),
+                onClick = {}
+            )
+            
+            // Kurze Titel Card - Fokussiert
+            GlassNoteCardContent(
+                note = Note(
+                    id = 2,
+                    title = "Meeting Notes",
+                    body = "Wichtige Punkte besprochen",
+                    mood = Mood.FOCUSED,
+                    isFavorite = false,
+                    tags = listOf(
+                        Tag(id = 1, name = "Arbeit"),
+                        Tag(id = 2, name = "Meeting")
+                    ),
+                    updatedAt = LocalDateTime.now().minusHours(2)
+                ),
+                onClick = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0A0E1A)
+@Composable
+private fun GlassNoteCardDarkPreview() {
+    PromptNoteTheme(darkTheme = true) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Gestresste Notiz
+            GlassNoteCardContent(
+                note = Note(
+                    id = 1,
+                    title = "Deadline naechste Woche - Projekt muss fertig werden!",
+                    body = "Noch viel zu tun:\n• Tests schreiben\n• Dokumentation",
+                    mood = Mood.STRESSED,
+                    isFavorite = true,
+                    tags = listOf(Tag(id = 1, name = "Dringend")),
+                    updatedAt = LocalDateTime.now().minusMinutes(30)
+                ),
+                onClick = {}
+            )
+            
+            // Neutrale Notiz ohne Titel
+            GlassNoteCardContent(
+                note = Note(
+                    id = 2,
+                    title = null,
+                    body = "Eine schnelle Notiz ohne Titel",
+                    mood = Mood.NEUTRAL,
+                    updatedAt = LocalDateTime.now().minusDays(1)
+                ),
+                onClick = {}
+            )
+        }
     }
 }

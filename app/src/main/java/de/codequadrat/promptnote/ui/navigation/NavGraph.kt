@@ -4,6 +4,7 @@
  *
  * Created by Nikolas Kato on 19.01.26
  * Updated: 20.01.26 - Screen Transitions mit AnimationTokens (T-019)
+ * Updated: 21.01.26 - Settings Screen + NotesFromHome Route (Bug-Fix)
  *
  * Beschreibung: Navigation Graph mit animierten Screen-Transitions.
  * Fade + Slide kombiniert fuer professionelles Gefuehl.
@@ -28,6 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +58,9 @@ import de.codequadrat.promptnote.ui.screens.quickcapture.QuickCaptureScreen
 import de.codequadrat.promptnote.ui.screens.quickcapture.QuickCaptureViewModel
 import de.codequadrat.promptnote.ui.screens.reminder.ReminderScreen
 import de.codequadrat.promptnote.ui.screens.reminder.ReminderViewModel
+import de.codequadrat.promptnote.ui.screens.settings.SettingsScreen
+import de.codequadrat.promptnote.ui.screens.settings.SettingsViewModel
+import de.codequadrat.promptnote.ui.screens.splash.SplashScreen
 import de.codequadrat.promptnote.ui.theme.AnimationDuration
 import de.codequadrat.promptnote.ui.theme.AnimationEasing
 
@@ -244,6 +250,36 @@ fun NavGraph(
     ) {
 
         // =================================================================
+        // MARK: - Splash Screen (Fade only)
+        // =================================================================
+        
+        composable(
+            route = Screen.Splash.route,
+            enterTransition = { enterFadeOnly() },
+            exitTransition = { exitFadeOnly() }
+        ) {
+            // Hole Onboarding-Status aus DataStore
+            val hasCompletedOnboarding by userPreferencesDataStore
+                .hasCompletedOnboarding
+                .collectAsState(initial = null)
+            
+            SplashScreen(
+                onSplashComplete = {
+                    // Navigiere basierend auf Onboarding-Status
+                    val destination = if (hasCompletedOnboarding == true) {
+                        Screen.Home.route
+                    } else {
+                        Screen.Onboarding.route
+                    }
+                    navController.navigate(destination) {
+                        popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
+                },
+                splashDuration = 3000L
+            )
+        }
+
+        // =================================================================
         // MARK: - Onboarding (Slide von unten - erstes Erscheinen)
         // =================================================================
         
@@ -290,11 +326,13 @@ fun NavGraph(
                     navController.navigate(Screen.QuickCapture.route)
                 },
                 onSeeAllNotesClick = {
-                    navController.navigate(Screen.Notes.route)
+                    // Navigiere zu NotesFromHome (mit Back-Button)
+                    navController.navigate(Screen.NotesFromHome.route)
                 }
             )
         }
 
+        // Notes ueber Bottom Tab (ohne Back-Button)
         composable(
             route = Screen.Notes.route,
             enterTransition = { enterFadeOnly() },
@@ -310,7 +348,29 @@ fun NavGraph(
                 viewModel = viewModel,
                 onNoteClick = { noteId ->
                     navController.navigate(Screen.NoteDetail.createRoute(noteId))
-                }
+                },
+                onNavigateBack = null  // Kein Back-Button bei Tab-Navigation
+            )
+        }
+        
+        // Notes von Home "Alle anzeigen" (MIT Back-Button)
+        composable(
+            route = Screen.NotesFromHome.route,
+            enterTransition = { enterSlideFromRight() },
+            exitTransition = { exitSlideToLeft() },
+            popEnterTransition = { enterSlideFromLeft() },
+            popExitTransition = { exitSlideToRight() }
+        ) {
+            val viewModel: NotesListViewModel = viewModel(
+                factory = NotesListViewModel.provideFactory(noteRepository)
+            )
+
+            NotesListScreen(
+                viewModel = viewModel,
+                onNoteClick = { noteId ->
+                    navController.navigate(Screen.NoteDetail.createRoute(noteId))
+                },
+                onNavigateBack = { navController.popBackStack() }  // Back zu Home
             )
         }
 
@@ -340,9 +400,12 @@ fun NavGraph(
             popEnterTransition = { enterFadeOnly() },
             popExitTransition = { exitFadeOnly() }
         ) {
-            PlaceholderScreen(
-                title = "Einstellungen",
-                subtitle = "App-Konfiguration"
+            val viewModel: SettingsViewModel = viewModel(
+                factory = SettingsViewModel.provideFactory(userPreferencesDataStore)
+            )
+
+            SettingsScreen(
+                viewModel = viewModel
             )
         }
 
@@ -388,7 +451,11 @@ fun NavGraph(
             popExitTransition = { exitSlideToRight() }
         ) {
             val viewModel: NoteDetailViewModel = viewModel(
-                factory = NoteDetailViewModel.provideFactory(noteRepository, tagRepository)
+                factory = NoteDetailViewModel.provideFactory(
+                    noteRepository,
+                    tagRepository,
+                    userPreferencesDataStore
+                )
             )
 
             NoteDetailScreen(

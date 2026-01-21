@@ -84,27 +84,31 @@ val GlassIconActive = Color(0xFF4A9FFF)
 
 /**
  * Mood-Farben - Leuchtend fuer Glass Design
+ * - Fokussiert: Gruenlich (Produktivitaet)
+ * - Kreativ: Orange (Inspiration)
+ * - Gestresst: Roetlich (Dringlichkeit)
+ * - Neutral: Babyblau Neon Glass (Ausgeglichen)
  */
-val MoodCreative = Color(0xFF4A9FFF)     // Blau (passend zu Brand)
-val MoodFocused = Color(0xFF8B5CF6)      // Violett
-val MoodStressed = Color(0xFFFF6B6B)     // Korallrot
-val MoodNeutral = Color(0xFF6B7A99)      // Blaugrau
+val MoodFocused = Color(0xFF10B981)       // Smaragdgruen - Produktiv
+val MoodCreative = Color(0xFFFF9500)      // Orange - Inspiriert
+val MoodStressed = Color(0xFFFF6B6B)      // Korallrot - Unter Druck
+val MoodNeutral = Color(0xFF64D2FF)       // Babyblau Neon - Ausgeglichen
 
 // Mood Variants fuer Gradients/Highlights
-val MoodCreativeLight = Color(0xFF7AB8FF)
-val MoodCreativeDark = Color(0xFF2563EB)
-val MoodFocusedLight = Color(0xFFA78BFA)
-val MoodFocusedDark = Color(0xFF6D28D9)
-val MoodStressedLight = Color(0xFFFF8A8A)
-val MoodStressedDark = Color(0xFFDC2626)
-val MoodNeutralLight = Color(0xFF8B9AB8)
-val MoodNeutralDark = Color(0xFF4A5568)
+val MoodFocusedLight = Color(0xFF34D399)   // Helles Smaragdgruen
+val MoodFocusedDark = Color(0xFF059669)    // Dunkles Smaragdgruen
+val MoodCreativeLight = Color(0xFFFFAC33)  // Helles Orange
+val MoodCreativeDark = Color(0xFFE68600)   // Dunkles Orange
+val MoodStressedLight = Color(0xFFFF8A8A)  // Helles Rot
+val MoodStressedDark = Color(0xFFDC2626)   // Dunkles Rot
+val MoodNeutralLight = Color(0xFF8ADDFF)   // Helles Babyblau
+val MoodNeutralDark = Color(0xFF40C4FF)    // Kraeftiges Babyblau
 
 // Mood Container Colors (fuer Chips/Tags)
-val MoodCreativeContainer = Color(0xFF4A9FFF).copy(alpha = 0.15f)
-val MoodFocusedContainer = Color(0xFF8B5CF6).copy(alpha = 0.15f)
+val MoodFocusedContainer = Color(0xFF10B981).copy(alpha = 0.15f)
+val MoodCreativeContainer = Color(0xFFFF9500).copy(alpha = 0.15f)
 val MoodStressedContainer = Color(0xFFFF6B6B).copy(alpha = 0.15f)
-val MoodNeutralContainer = Color(0xFF6B7A99).copy(alpha = 0.15f)
+val MoodNeutralContainer = Color(0xFF64D2FF).copy(alpha = 0.15f)
 
 // =============================================================================
 // MARK: - SEMANTIC COLORS

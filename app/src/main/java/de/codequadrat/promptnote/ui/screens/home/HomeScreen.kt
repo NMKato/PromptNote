@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
+import de.codequadrat.promptnote.ui.components.AppBackground
 import de.codequadrat.promptnote.ui.screens.home.components.EmptyState
 import de.codequadrat.promptnote.ui.screens.home.components.MoodChangeDialog
 import de.codequadrat.promptnote.ui.screens.home.components.MoodHeader
@@ -43,7 +44,7 @@ import java.time.LocalDateTime
 /**
  * Home-Screen der App mit Glass Design.
  *
- * @param viewModel ViewModel fuer State und Actions
+ * @param viewModel ViewModel für State und Actions
  * @param onNoteClick Callback wenn auf eine Notiz geklickt wird
  * @param onCreateNoteClick Callback wenn eine neue Notiz erstellt werden soll
  * @param onSeeAllNotesClick Callback wenn auf "Alle anzeigen" geklickt wird
@@ -71,7 +72,7 @@ fun HomeScreen(
 
 // MARK: - HomeContent
 /**
- * Stateless Content fuer den Home-Screen.
+ * Stateless Content für den Home-Screen.
  */
 @Composable
 private fun HomeContent(
@@ -93,12 +94,8 @@ private fun HomeContent(
         )
     }
     
-    // Glass Background
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    // App Background mit automatischem Light/Dark Mode
+    AppBackground {
         // Loading State
         if (uiState.isLoading) {
             Box(
@@ -109,7 +106,7 @@ private fun HomeContent(
                     color = GlassPrimary
                 )
             }
-            return@Box
+            return@AppBackground
         }
         
         // Content

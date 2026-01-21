@@ -14,6 +14,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +46,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.codequadrat.promptnote.domain.model.Mood
+import de.codequadrat.promptnote.ui.components.AppBackground
 import de.codequadrat.promptnote.ui.theme.MoodCreative
 import de.codequadrat.promptnote.ui.theme.MoodFocused
 import de.codequadrat.promptnote.ui.theme.MoodNeutral
@@ -99,18 +102,8 @@ private fun OnboardingContent(
     onContinue: () -> Unit,
     onSkip: () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surface
-                    )
-                )
-            )
-    ) {
+    // App Background mit automatischem Light/Dark Mode
+    AppBackground {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -289,16 +282,16 @@ private fun MoodCard(
             .height(140.dp)
             .scale(scale)
             .clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = containerColor
         ),
         border = BorderStroke(
             width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) borderColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+            color = if (isSelected) borderColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isSelected) 8.dp else 2.dp
+            defaultElevation = 0.dp
         )
     ) {
         Column(
@@ -308,10 +301,12 @@ private fun MoodCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Mood Icon
-            Text(
-                text = mood.icon,
-                fontSize = 36.sp
+            // Custom Mood Icon (Original PNG mit Details)
+            Image(
+                painter = painterResource(id = mood.iconResId),
+                contentDescription = mood.displayName,
+                modifier = Modifier.size(40.dp),
+                contentScale = ContentScale.Fit
             )
             
             Spacer(modifier = Modifier.height(8.dp))

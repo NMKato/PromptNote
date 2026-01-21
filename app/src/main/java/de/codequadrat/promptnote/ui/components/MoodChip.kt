@@ -3,13 +3,15 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 19.01.26
+ * Updated: 21.01.26 - Custom Icons statt Emojis
  *
  * Beschreibung: Kompakter Mood-Badge/Chip zur Anzeige des Moods.
- * Zeigt Icon und optional den Namen des Moods.
+ * Zeigt Custom Icon und optional den Namen des Moods.
  */
 
 package de.codequadrat.promptnote.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -38,13 +41,13 @@ import de.codequadrat.promptnote.ui.theme.spacing
 
 // MARK: - MoodChip Composable
 /**
- * Kompakter Mood-Chip mit Icon und optionalem Text.
+ * Kompakter Mood-Chip mit Custom Icon und optionalem Text.
  *
  * @param mood Der anzuzeigende Mood
  * @param showLabel Ob der Mood-Name angezeigt werden soll
- * @param isSelected Ob der Chip ausgewählt ist (dickere Border)
+ * @param isSelected Ob der Chip ausgewaehlt ist (dickere Border)
  * @param onClick Optionaler Click-Handler
- * @param modifier Modifier für das Layout
+ * @param modifier Modifier fuer das Layout
  */
 @Composable
 fun MoodChip(
@@ -81,10 +84,12 @@ fun MoodChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)
     ) {
-        // Mood Icon
-        Text(
-            text = mood.icon,
-            style = MaterialTheme.typography.bodyMedium
+        // Custom Mood Icon (Original PNG mit Details)
+        Image(
+            painter = painterResource(id = mood.iconResId),
+            contentDescription = mood.displayName,
+            modifier = Modifier.size(36.dp),
+            contentScale = ContentScale.Fit
         )
 
         // Mood Label (optional)
@@ -133,9 +138,12 @@ fun MoodChipSmall(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = mood.icon,
-            style = MaterialTheme.typography.bodyLarge
+        // Custom Mood Icon (Original PNG mit Details)
+        Image(
+            painter = painterResource(id = mood.iconResId),
+            contentDescription = mood.displayName,
+            modifier = Modifier.size(40.dp),
+            contentScale = ContentScale.Fit
         )
     }
 }

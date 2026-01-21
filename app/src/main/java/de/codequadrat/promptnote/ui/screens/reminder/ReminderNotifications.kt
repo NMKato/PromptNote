@@ -21,11 +21,15 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import de.codequadrat.promptnote.MainActivity
 import de.codequadrat.promptnote.R
+import de.codequadrat.promptnote.data.local.datastore.UserPreferencesDataStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 object ReminderNotifications {
 
@@ -73,11 +77,24 @@ object ReminderNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // 3) Notification bauen
+        // 3) Prüfe ob Sound aktiviert ist
+        val soundEnabled = try {
+            val dataStore = UserPreferencesDataStore.getInstance(context)
+            runBlocking {
+                dataStore.userPreferences.first().reminderSoundEnabled
+            }
+        } catch (e: Exception) {
+            true // Fallback: Sound aktiviert
+        }
+        
+        // 4) Notification bauen
         val safeTitle = if (title.isBlank()) "PromptNote Reminder" else title
         val safeBody = if (body.isBlank()) "Du hast eine Erinnerung." else body
+        
+        // Standard-Notification-Sound
+        val defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notificationBuilder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(safeTitle)
             .setContentText(safeBody)
@@ -86,7 +103,15 @@ object ReminderNotifications {
             .setAutoCancel(true)
             .setVibrate(longArrayOf(0, 200, 100, 200))
             .setContentIntent(pendingIntent) // Deep-Link
-            .build()
+        
+        // Sound nur wenn aktiviert
+        if (soundEnabled) {
+            notificationBuilder.setSound(defaultSoundUri)
+        } else {
+            notificationBuilder.setSilent(true)
+        }
+        
+        val notification = notificationBuilder.build()
 
         // 4) Anzeigen
         try {

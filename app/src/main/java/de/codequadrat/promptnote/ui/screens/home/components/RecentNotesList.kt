@@ -10,6 +10,7 @@
 
 package de.codequadrat.promptnote.ui.screens.home.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,11 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
 import de.codequadrat.promptnote.ui.theme.FavoriteActive
@@ -168,10 +170,12 @@ private fun GlassNoteCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Mood Indicator
-            Text(
-                text = note.mood.icon,
-                fontSize = 24.sp
+            // Mood Indicator - Custom Icon (Original PNG mit Details)
+            Image(
+                painter = painterResource(id = note.mood.iconResId),
+                contentDescription = note.mood.displayName,
+                modifier = Modifier.size(48.dp),
+                contentScale = ContentScale.Fit
             )
             
             Spacer(modifier = Modifier.width(12.dp))
@@ -180,13 +184,14 @@ private fun GlassNoteCard(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
+                // Titel - MEHRZEILIG (max 2 Zeilen)
                 Text(
                     text = note.displayTitle,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = FontWeight.Medium
                     ),
                     color = glassTheme.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 

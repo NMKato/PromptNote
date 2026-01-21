@@ -20,6 +20,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -49,6 +49,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,16 +65,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import de.codequadrat.promptnote.domain.model.Mood
+import de.codequadrat.promptnote.ui.components.AppBackground
 import de.codequadrat.promptnote.ui.components.VoiceRecordingButton
 import de.codequadrat.promptnote.ui.components.VoiceRecordingState
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
@@ -184,13 +189,17 @@ fun QuickCaptureScreen(
     }
     
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = Color.Transparent
     ) { innerPadding ->
-        QuickCaptureContent(
+        // App Background mit automatischem Light/Dark Mode
+        AppBackground {
+            QuickCaptureContent(
             uiState = uiState,
             partialResult = partialResult,
             voiceButtonState = voiceButtonState,
             isListening = speechState is SpeechRecognitionState.Listening,
+            onTitleChange = viewModel::updateNoteTitle,
             onTextChange = viewModel::updateNoteText,
             onMoodChange = viewModel::changeMood,
             onSave = viewModel::saveNote,
@@ -214,13 +223,14 @@ fun QuickCaptureScreen(
                 }
             },
             modifier = Modifier.padding(innerPadding)
-        )
+            )
+        }
     }
 }
 
 // MARK: - QuickCaptureContent
 /**
- * Stateless Content für Quick Capture.
+ * Stateless Content fuer Quick Capture.
  */
 @Composable
 private fun QuickCaptureContent(
@@ -228,6 +238,7 @@ private fun QuickCaptureContent(
     partialResult: String,
     voiceButtonState: VoiceRecordingState,
     isListening: Boolean,
+    onTitleChange: (String) -> Unit,
     onTextChange: (String) -> Unit,
     onMoodChange: (Mood) -> Unit,
     onSave: () -> Unit,
@@ -238,7 +249,7 @@ private fun QuickCaptureContent(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     
-    // Auto-Focus und Keyboard öffnen (nur wenn nicht in Voice-Modus)
+    // Auto-Focus und Keyboard oeffnen (nur wenn nicht in Voice-Modus)
     LaunchedEffect(Unit) {
         if (!isListening) {
             delay(100)
@@ -250,7 +261,6 @@ private fun QuickCaptureContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .imePadding()
     ) {
         // MARK: - Header
@@ -265,7 +275,7 @@ private fun QuickCaptureContent(
             IconButton(onClick = onClose) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Schließen",
+                    contentDescription = "Schliessen",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -358,40 +368,79 @@ private fun QuickCaptureContent(
             }
         }
         
+        // MARK: - Title Input (optional)
+        // Transparente Farben fuer TextField ohne Hintergrund
+        val transparentColors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            cursorColor = MaterialTheme.colorScheme.primary
+        )
+        
+        TextField(
+            value = uiState.noteTitle,
+            onValueChange = onTitleChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
+            textStyle = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            ),
+            placeholder = {
+                Text(
+                    text = "Titel (optional)",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                )
+            },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Next,
+                autoCorrect = false
+            ),
+            singleLine = true,
+            colors = transparentColors
+        )
+        
+        // Spacer fuer Wortvorschlaege der Tastatur
+        Spacer(modifier = Modifier.height(48.dp))
+        
         // MARK: - Text Input
-        Box(
+        TextField(
+            value = uiState.noteText,
+            onValueChange = onTextChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(16.dp)
-        ) {
-            BasicTextField(
-                value = uiState.noteText,
-                onValueChange = onTextChange,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .focusRequester(focusRequester),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onBackground
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences
-                ),
-                decorationBox = { innerTextField ->
-                    Box {
-                        if (uiState.noteText.isEmpty() && partialResult.isEmpty()) {
-                            Text(
-                                text = "Was beschäftigt dich gerade?",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        }
-                        innerTextField()
-                    }
+                .padding(horizontal = 8.dp)
+                .focusRequester(focusRequester),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onBackground
+            ),
+            placeholder = {
+                if (partialResult.isEmpty()) {
+                    Text(
+                        text = "Was beschäftigt dich gerade?",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
                 }
-            )
-        }
+            },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Default,
+                autoCorrect = false
+            ),
+            colors = transparentColors
+        )
         
         // MARK: - Bottom Bar with Voice Button
         Row(
@@ -401,13 +450,15 @@ private fun QuickCaptureContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Mood Hint
+            // Mood Hint mit Custom Icon (Original PNG)
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = uiState.currentMood.icon,
-                    fontSize = 16.sp
+                Image(
+                    painter = painterResource(id = uiState.currentMood.iconResId),
+                    contentDescription = uiState.currentMood.displayName,
+                    modifier = Modifier.size(40.dp),
+                    contentScale = ContentScale.Fit
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -470,9 +521,12 @@ private fun MoodPill(
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = mood.icon,
-            fontSize = 18.sp
+        // Custom Mood Icon (Original PNG mit Details)
+        Image(
+            painter = painterResource(id = mood.iconResId),
+            contentDescription = mood.displayName,
+            modifier = Modifier.size(40.dp),
+            contentScale = ContentScale.Fit
         )
     }
 }
@@ -484,12 +538,14 @@ private fun QuickCaptureScreenPreview() {
     PromptNoteTheme {
         QuickCaptureContent(
             uiState = QuickCaptureUiState(
+                noteTitle = "",
                 noteText = "",
                 currentMood = Mood.FOCUSED
             ),
             partialResult = "",
             voiceButtonState = VoiceRecordingState.IDLE,
             isListening = false,
+            onTitleChange = {},
             onTextChange = {},
             onMoodChange = {},
             onSave = {},
@@ -505,12 +561,14 @@ private fun QuickCaptureScreenRecordingPreview() {
     PromptNoteTheme {
         QuickCaptureContent(
             uiState = QuickCaptureUiState(
+                noteTitle = "",
                 noteText = "Das ist der bisherige Text.",
                 currentMood = Mood.CREATIVE
             ),
             partialResult = "Und ich diktiere weiter...",
             voiceButtonState = VoiceRecordingState.RECORDING,
             isListening = true,
+            onTitleChange = {},
             onTextChange = {},
             onMoodChange = {},
             onSave = {},
@@ -526,12 +584,14 @@ private fun QuickCaptureScreenDarkPreview() {
     PromptNoteTheme(darkTheme = true) {
         QuickCaptureContent(
             uiState = QuickCaptureUiState(
-                noteText = "Nachtgedanken...",
+                noteTitle = "Nachtgedanken",
+                noteText = "Ein ruhiger Abend...",
                 currentMood = Mood.NEUTRAL
             ),
             partialResult = "",
             voiceButtonState = VoiceRecordingState.IDLE,
             isListening = false,
+            onTitleChange = {},
             onTextChange = {},
             onMoodChange = {},
             onSave = {},

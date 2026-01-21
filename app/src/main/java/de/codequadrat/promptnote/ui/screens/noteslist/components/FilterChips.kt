@@ -4,15 +4,18 @@
  *
  * Created by Nikolas Kato on 20.01.26
  * Updated: 20.01.26 - Ultra Thin Glass Design
+ * Updated: 21.01.26 - Custom Icons statt Emojis
  *
  * Beschreibung: Filter-Chips mit Glass Design fuer Mood und Favoriten.
  * Features: Toggle-Verhalten, "X" zum Entfernen, visuelle Hervorhebung.
+ * Verwendet Custom Icons aus drawable.
  */
 
 package de.codequadrat.promptnote.ui.screens.noteslist.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
@@ -173,6 +178,7 @@ private fun GlassFavoriteChip(
 
 /**
  * Glass Filter-Chip fuer einen Mood.
+ * Verwendet Custom Icon aus drawable.
  */
 @Composable
 private fun GlassMoodChip(
@@ -220,9 +226,12 @@ private fun GlassMoodChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = mood.icon,
-                style = MaterialTheme.typography.labelMedium
+            // Custom Mood Icon (Original PNG mit Details)
+            Image(
+                painter = painterResource(id = mood.iconResId),
+                contentDescription = mood.displayName,
+                modifier = Modifier.size(32.dp),
+                contentScale = ContentScale.Fit
             )
             
             Text(
@@ -285,12 +294,11 @@ fun ActiveFiltersRow(
             )
         }
         
-        // Mood-Filter Chip
+        // Mood-Filter Chip mit Icon
         if (selectedMood != null) {
-            GlassActiveFilterChip(
-                label = "${selectedMood.icon} ${selectedMood.displayName}",
-                onRemove = onClearMood,
-                color = selectedMood.color
+            GlassActiveFilterChipWithIcon(
+                mood = selectedMood,
+                onRemove = onClearMood
             )
         }
         
@@ -317,7 +325,6 @@ private fun GlassActiveFilterChip(
     color: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier
 ) {
-    val glassTheme = MaterialTheme.glassColors
     val chipShape = RoundedCornerShape(10.dp)
     
     Box(
@@ -347,6 +354,59 @@ private fun GlassActiveFilterChip(
                 contentDescription = "Filter entfernen",
                 modifier = Modifier.size(12.dp),
                 tint = color
+            )
+        }
+    }
+}
+
+// MARK: - GlassActiveFilterChipWithIcon
+
+/**
+ * Glass Chip fuer aktiven Mood-Filter mit Custom Icon.
+ */
+@Composable
+private fun GlassActiveFilterChipWithIcon(
+    mood: Mood,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val chipShape = RoundedCornerShape(10.dp)
+    
+    Box(
+        modifier = modifier
+            .clip(chipShape)
+            .background(mood.color.copy(alpha = 0.15f))
+            .border(
+                width = 0.5.dp,
+                color = mood.color.copy(alpha = 0.3f),
+                shape = chipShape
+            )
+            .clickable(onClick = onRemove)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            // Custom Mood Icon (Original PNG)
+            Image(
+                painter = painterResource(id = mood.iconResId),
+                contentDescription = mood.displayName,
+                modifier = Modifier.size(24.dp),
+                contentScale = ContentScale.Fit
+            )
+            
+            Text(
+                text = mood.displayName,
+                style = MaterialTheme.typography.labelSmall,
+                color = mood.color
+            )
+            
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Filter entfernen",
+                modifier = Modifier.size(12.dp),
+                tint = mood.color
             )
         }
     }

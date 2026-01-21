@@ -4,6 +4,7 @@
  *
  * Created by Nikolas Kato on 20.01.26
  * Updated: 20.01.26 - Ultra Thin Glass Design
+ * Updated: 21.01.26 - Back-Button fuer Navigation von Home
  *
  * Beschreibung: Vollstaendige Notizliste mit Suche, Filter und Swipe-Gesten.
  * Features:
@@ -12,6 +13,7 @@
  * - LazyColumn fuer Performance bei 100+ Notizen
  * - Swipe-Left: Loeschen mit Undo
  * - Swipe-Right: Favorit Toggle
+ * - Optionaler Back-Button (wenn von Home navigiert)
  */
 
 package de.codequadrat.promptnote.ui.screens.noteslist
@@ -28,7 +30,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -48,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.codequadrat.promptnote.ui.components.AppBackground
 import de.codequadrat.promptnote.ui.screens.noteslist.components.EmptyNotesState
 import de.codequadrat.promptnote.ui.screens.noteslist.components.EmptySearchState
 import de.codequadrat.promptnote.ui.screens.noteslist.components.FilterChipsRow
@@ -62,6 +69,7 @@ import de.codequadrat.promptnote.ui.theme.glassColors
  *
  * @param viewModel ViewModel fuer State und Actions
  * @param onNoteClick Callback wenn eine Notiz getippt wird
+ * @param onNavigateBack Optional: Callback fuer Zurueck-Navigation (zeigt Back-Button wenn nicht null)
  * @param modifier Modifier fuer das Layout
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,6 +77,7 @@ import de.codequadrat.promptnote.ui.theme.glassColors
 fun NotesListScreen(
     viewModel: NotesListViewModel,
     onNoteClick: (Long) -> Unit,
+    onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     // MARK: - State
@@ -99,23 +108,25 @@ fun NotesListScreen(
     
     // MARK: - UI
     
-    Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            NotesListTopBar(
-                noteCount = notes.size,
-                hasFilters = filterState.hasActiveFilters,
-                scrollBehavior = scrollBehavior
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { paddingValues ->
+    // App Background mit automatischem Light/Dark Mode
+    AppBackground {
+        Scaffold(
+            modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = Color.Transparent,
+            topBar = {
+                NotesListTopBar(
+                    noteCount = notes.size,
+                    hasFilters = filterState.hasActiveFilters,
+                    onNavigateBack = onNavigateBack,
+                    scrollBehavior = scrollBehavior
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) }
+        ) { paddingValues ->
         
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
                 .padding(paddingValues)
         ) {
             // MARK: - Search Bar
@@ -167,24 +178,43 @@ fun NotesListScreen(
                 }
             }
         }
+        }
     }
 }
 
 // MARK: - TopBar
 
 /**
- * TopBar mit Titel und Notiz-Anzahl (Glass Design).
+ * TopBar mit Titel, Notiz-Anzahl und optionalem Back-Button (Glass Design).
+ *
+ * @param noteCount Anzahl der angezeigten Notizen
+ * @param hasFilters Ob Filter aktiv sind
+ * @param onNavigateBack Optional: Callback fuer Zurueck-Button
+ * @param scrollBehavior Scroll-Verhalten fuer Collapse-Effekt
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NotesListTopBar(
     noteCount: Int,
     hasFilters: Boolean,
+    onNavigateBack: (() -> Unit)?,
     scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior
 ) {
     val glassTheme = MaterialTheme.glassColors
     
     TopAppBar(
+        navigationIcon = {
+            // Zeige Back-Button nur wenn onNavigateBack nicht null ist
+            if (onNavigateBack != null) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Zurueck",
+                        tint = glassTheme.textPrimary
+                    )
+                }
+            }
+        },
         title = {
             Column {
                 Text(

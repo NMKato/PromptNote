@@ -4,7 +4,7 @@
  *
  * Created by Nikolas Kato on 20.01.26
  *
- * Beschreibung: Tag-Anzeige Sektion fuer den Note Detail Screen.
+ * Beschreibung: Tag-Anzeige Sektion für den Note Detail Screen.
  * Zeigt alle Tags einer Notiz mit Entfernen-Option.
  */
 
@@ -54,9 +54,9 @@ import de.codequadrat.promptnote.domain.model.Tag
  * Sektion zur Anzeige und Verwaltung von Tags.
  *
  * @param tags Liste der Tags der Notiz
- * @param onAddTagClick Callback zum Oeffnen des Tag-Dialogs
+ * @param onAddTagClick Callback zum Öffnen des Tag-Dialogs
  * @param onRemoveTag Callback zum Entfernen eines Tags
- * @param modifier Modifier fuer das Layout
+ * @param modifier Modifier für das Layout
  */
 @Composable
 fun TagSection(
@@ -108,7 +108,7 @@ fun TagSection(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Tag hinzufuegen",
+                    contentDescription = "Tag hinzufügen",
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
@@ -118,7 +118,7 @@ fun TagSection(
         if (tags.isEmpty()) {
             // Empty State
             Text(
-                text = "Keine Tags - tippe + zum Hinzufuegen",
+                text = "Keine Tags - tippe + zum Hinzufügen",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier = Modifier.padding(top = 4.dp)
@@ -184,7 +184,7 @@ private fun TagChip(
 // MARK: - TagChipCompact
 
 /**
- * Kompakter Tag-Chip fuer Listen-Ansicht (ohne Entfernen-Option).
+ * Kompakter Tag-Chip für Listen-Ansicht (ohne Entfernen-Option).
  */
 @Composable
 fun TagChipCompact(
@@ -208,7 +208,7 @@ fun TagChipCompact(
 // MARK: - TagsRow
 
 /**
- * Horizontale Reihe mit kompakten Tags fuer Listen.
+ * Horizontale Reihe mit kompakten Tags für Listen.
  */
 @Composable
 fun TagsRow(

@@ -3,10 +3,12 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 21.01.26 - Custom Icons statt Emojis
  *
  * Beschreibung: Mood-Selector mit Auswahl-Animationen.
  * Scale + Bounce Effekt bei Auswahl.
  * Smooth Transitions zwischen Moods.
+ * Verwendet Custom Icons aus drawable.
  * Optimiert fuer 60fps.
  */
 
@@ -17,6 +19,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -56,7 +61,7 @@ private const val ANIMATION_DURATION_FAST = 150
 /**
  * Mood-Selector mit animierten Mood-Buttons.
  *
- * Jeder Mood hat eine eigene Farbe und ein Icon.
+ * Jeder Mood hat eine eigene Farbe und ein Custom Icon.
  * Bei Auswahl animiert der Button mit Scale + Bounce.
  *
  * @param selectedMood Aktuell ausgewaehlter Mood (oder null)
@@ -88,6 +93,7 @@ fun AnimatedMoodSelector(
 
 /**
  * Einzelner Mood-Button mit Animationen.
+ * Verwendet Custom Icon aus drawable.
  *
  * @param mood Der Mood den dieser Button repraesentiert
  * @param isSelected Ob dieser Mood ausgewaehlt ist
@@ -146,6 +152,17 @@ fun AnimatedMoodButton(
         label = "mood_text_color"
     )
     
+    // Icon-Farbe animiert
+    val iconColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            mood.color
+        } else {
+            mood.color.copy(alpha = 0.6f)
+        },
+        animationSpec = tween(durationMillis = ANIMATION_DURATION_FAST),
+        label = "mood_icon_color"
+    )
+    
     // MARK: - UI
     
     Column(
@@ -166,10 +183,12 @@ fun AnimatedMoodButton(
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Icon (statt emoji)
-        Text(
-            text = mood.icon,
-            style = MaterialTheme.typography.headlineMedium
+        // Custom Mood Icon (Original PNG mit Details)
+        Image(
+            painter = painterResource(id = mood.iconResId),
+            contentDescription = mood.displayName,
+            modifier = Modifier.size(48.dp),
+            contentScale = ContentScale.Fit
         )
         
         Spacer(modifier = Modifier.height(4.dp))
@@ -189,6 +208,7 @@ fun AnimatedMoodButton(
 
 /**
  * Kompakter Mood-Chip fuer Listen und Cards.
+ * Verwendet Custom Icon aus drawable.
  *
  * @param mood Der anzuzeigende Mood
  * @param isSelected Ob dieser Mood ausgewaehlt ist
@@ -237,7 +257,7 @@ fun AnimatedMoodChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Icon-Kreis (statt Emoji)
+        // Custom Icon im Kreis
         Box(
             modifier = Modifier
                 .size(20.dp)
@@ -245,9 +265,11 @@ fun AnimatedMoodChip(
                 .background(mood.color.copy(alpha = 0.2f)),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = mood.icon,
-                style = MaterialTheme.typography.labelSmall
+            Image(
+                painter = painterResource(id = mood.iconResId),
+                contentDescription = mood.displayName,
+                modifier = Modifier.size(28.dp),
+                contentScale = ContentScale.Fit
             )
         }
         

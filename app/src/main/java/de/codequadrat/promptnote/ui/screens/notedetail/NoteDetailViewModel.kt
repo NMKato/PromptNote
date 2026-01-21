@@ -20,6 +20,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.codequadrat.promptnote.data.repository.NoteRepository
 import de.codequadrat.promptnote.data.repository.TagRepository
+import de.codequadrat.promptnote.data.local.datastore.UserPreferencesDataStore
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
 import de.codequadrat.promptnote.domain.model.Tag
@@ -29,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -144,6 +146,7 @@ data class NoteDetailUiState(
 class NoteDetailViewModel(
     private val noteRepository: NoteRepository,
     private val tagRepository: TagRepository,
+    private val userPreferencesDataStore: UserPreferencesDataStore,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -218,12 +221,16 @@ class NoteDetailViewModel(
                     // Bestehende Notiz laden
                     val note = noteRepository.getNoteByIdOnce(noteId)
                     if (note != null) {
+                        // Titel und Body extrahieren
+                        // Falls Titel gesetzt und Body mit Titel beginnt -> erste Zeile entfernen
+                        val (displayTitle, displayBody) = extractTitleAndBody(note)
+                        
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 note = note,
-                                title = note.title ?: "",
-                                body = note.body
+                                title = displayTitle,
+                                body = displayBody
                             )
                         }
                     } else {
@@ -266,10 +273,18 @@ class NoteDetailViewModel(
 
     /**
      * Plant Auto-Save mit Debounce (500ms).
+     * Prüft ob Auto-Save in den Einstellungen aktiviert ist.
      */
     private fun scheduleAutoSave() {
         autoSaveJob?.cancel()
         autoSaveJob = viewModelScope.launch {
+            // Prüfe ob Auto-Save aktiviert ist
+            val preferences = userPreferencesDataStore.userPreferences.first()
+            if (!preferences.autoSaveEnabled) {
+                // Auto-Save deaktiviert - nicht automatisch speichern
+                return@launch
+            }
+            
             delay(DEBOUNCE_DELAY_MS)
             saveNote()
         }
@@ -686,6 +701,55 @@ class NoteDetailViewModel(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    // MARK: - Helper Functions
+    
+    /**
+     * Extrahiert Titel und Body intelligent.
+     *
+     * Regeln:
+     * 1. Wenn Titel gesetzt und Body mit Titel beginnt -> erste Zeile vom Body entfernen
+     * 2. Wenn kein Titel gesetzt -> erste Zeile als Titel, Rest als Body
+     * 3. Sonst -> Titel und Body wie gespeichert
+     *
+     * @param note Die zu verarbeitende Notiz
+     * @return Pair<Titel, Body>
+     */
+    private fun extractTitleAndBody(note: Note): Pair<String, String> {
+        val originalTitle = note.title
+        val originalBody = note.body
+        
+        // Fall 1: Titel existiert und Body beginnt mit Titel (Duplikat)
+        if (!originalTitle.isNullOrBlank() && originalBody.isNotBlank()) {
+            val bodyLines = originalBody.lines()
+            val firstLine = bodyLines.firstOrNull()?.trim() ?: ""
+            
+            // Pruefen ob erste Zeile des Body dem Titel entspricht
+            if (firstLine == originalTitle.trim() || 
+                firstLine.startsWith(originalTitle.trim()) ||
+                originalTitle.trim().startsWith(firstLine)) {
+                // Erste Zeile entfernen (ist Duplikat des Titels)
+                val cleanBody = bodyLines.drop(1).joinToString("\n").trimStart()
+                return Pair(originalTitle, cleanBody)
+            }
+        }
+        
+        // Fall 2: Kein Titel, aber Body hat Inhalt -> erste Zeile als Titel
+        if (originalTitle.isNullOrBlank() && originalBody.isNotBlank()) {
+            val bodyLines = originalBody.lines()
+            val firstLine = bodyLines.firstOrNull()?.trim() ?: ""
+            
+            // Nur wenn erste Zeile kein Bullet-Point ist
+            if (firstLine.isNotBlank() && !firstLine.startsWith("•")) {
+                val extractedTitle = firstLine.take(100) // Max 100 Zeichen
+                val restBody = bodyLines.drop(1).joinToString("\n").trimStart()
+                return Pair(extractedTitle, restBody)
+            }
+        }
+        
+        // Fall 3: Standard - wie gespeichert
+        return Pair(originalTitle ?: "", originalBody)
+    }
+
     // MARK: - Companion
 
     companion object {
@@ -695,16 +759,18 @@ class NoteDetailViewModel(
         const val DEBOUNCE_DELAY_MS = 500L
 
         /**
-         * Factory fuer ViewModel-Erstellung.
+         * Factory für ViewModel-Erstellung.
          */
         fun provideFactory(
             noteRepository: NoteRepository,
-            tagRepository: TagRepository
+            tagRepository: TagRepository,
+            userPreferencesDataStore: UserPreferencesDataStore
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 NoteDetailViewModel(
                     noteRepository = noteRepository,
                     tagRepository = tagRepository,
+                    userPreferencesDataStore = userPreferencesDataStore,
                     savedStateHandle = createSavedStateHandle()
                 )
             }

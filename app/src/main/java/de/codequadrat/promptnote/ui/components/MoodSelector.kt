@@ -3,9 +3,11 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 19.01.26
+ * Updated: 21.01.26 - Custom Icons statt Emojis
  *
- * Beschreibung: Mood-Auswahl-Grid (2x2) für die Stimmungsauswahl.
- * Wird im Onboarding und beim Mood-Ändern verwendet.
+ * Beschreibung: Mood-Auswahl-Grid (2x2) fuer die Stimmungsauswahl.
+ * Wird im Onboarding und beim Mood-Aendern verwendet.
+ * Verwendet Custom Icons aus drawable.
  */
 
 package de.codequadrat.promptnote.ui.components
@@ -13,6 +15,7 @@ package de.codequadrat.promptnote.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,7 +48,6 @@ import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.ui.theme.AnimationDuration
 import de.codequadrat.promptnote.ui.theme.BorderWidth
 import de.codequadrat.promptnote.ui.theme.ComponentSize
-import de.codequadrat.promptnote.ui.theme.IconSize
 import de.codequadrat.promptnote.ui.theme.PromptNoteShapes
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
 import de.codequadrat.promptnote.ui.theme.spacing
@@ -53,9 +56,9 @@ import de.codequadrat.promptnote.ui.theme.spacing
 /**
  * Mood-Auswahl-Grid (2x2) mit animierten Karten.
  *
- * @param selectedMood Der aktuell ausgewählte Mood
- * @param onMoodSelected Callback wenn ein Mood ausgewählt wird
- * @param modifier Modifier für das Layout
+ * @param selectedMood Der aktuell ausgewaehlte Mood
+ * @param onMoodSelected Callback wenn ein Mood ausgewaehlt wird
+ * @param modifier Modifier fuer das Layout
  */
 @Composable
 fun MoodSelector(
@@ -109,7 +112,8 @@ fun MoodSelector(
 
 // MARK: - MoodCard Composable
 /**
- * Einzelne Mood-Karte für die Auswahl.
+ * Einzelne Mood-Karte fuer die Auswahl.
+ * Verwendet Custom Icon aus drawable.
  */
 @Composable
 private fun MoodCard(
@@ -163,10 +167,12 @@ private fun MoodCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Mood Icon
-            Text(
-                text = mood.icon,
-                style = MaterialTheme.typography.displaySmall
+            // Custom Mood Icon (Original PNG mit Details)
+            Image(
+                painter = painterResource(id = mood.iconResId),
+                contentDescription = mood.displayName,
+                modifier = Modifier.size(48.dp),
+                contentScale = ContentScale.Fit
             )
 
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))

@@ -4,10 +4,19 @@
     PromptNote
 
     Created by Nikolas Kato on 19.01.26
+    Updated: 21.01.26 - System Splash ohne Icon
+
+    Beschreibung: App Themes für PromptNote.
+    Das Theme deaktiviert das Android 12+ Splash Icon.
 -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Haupt-Theme der App - ohne Splash Icon -->
     <style name="Theme.PromptNote" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/splash_background</item>
+        <!-- Android 12+ Splash Screen Anpassung - kein Icon -->
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@android:color/transparent</item>
     </style>
 </resources>
