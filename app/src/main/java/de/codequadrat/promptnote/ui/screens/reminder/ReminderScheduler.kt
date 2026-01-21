@@ -12,7 +12,7 @@
  *   -> Fallback auf setAndAllowWhileIdle, wenn Exact nicht erlaubt ist.
  */
 
-package de.codequadrat.promptnote.reminder
+package de.codequadrat.promptnote.ui.screens.reminder
 
 import android.app.AlarmManager
 import android.app.PendingIntent

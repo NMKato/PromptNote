@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Note
+import de.codequadrat.promptnote.ui.components.AppBackground
 import de.codequadrat.promptnote.ui.components.NoteCard
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -32,40 +33,43 @@ fun ReminderScreen(
 ) {
     val notes by viewModel.notesWithActiveReminders.collectAsState()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = "Reminder",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Text(
-            text = "Notizen mit aktiven Erinnerungen",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        if (notes.isEmpty()) {
+    // App Background mit automatischem Light/Dark Mode
+    AppBackground {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Text(
-                text = "Keine aktiven Reminder vorhanden.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 24.dp)
+                text = "Reminder",
+                style = MaterialTheme.typography.headlineMedium
             )
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(notes) { note ->
-                    ReminderNoteCard(
-                        note = note,
-                        onClick = { onNoteClick(note.id) }
-                    )
+
+            Text(
+                text = "Notizen mit aktiven Erinnerungen",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (notes.isEmpty()) {
+                Text(
+                    text = "Keine aktiven Reminder vorhanden.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 24.dp)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(notes) { note ->
+                        ReminderNoteCard(
+                            note = note,
+                            onClick = { onNoteClick(note.id) }
+                        )
+                    }
                 }
             }
         }

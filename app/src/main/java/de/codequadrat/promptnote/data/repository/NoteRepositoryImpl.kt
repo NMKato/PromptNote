@@ -21,7 +21,7 @@ import de.codequadrat.promptnote.domain.model.Note
 import de.codequadrat.promptnote.domain.model.Tag
 import de.codequadrat.promptnote.domain.model.toEpochMilli
 import de.codequadrat.promptnote.domain.model.toLocalDateTime
-import de.codequadrat.promptnote.reminder.ReminderScheduler
+import de.codequadrat.promptnote.ui.screens.reminder.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime

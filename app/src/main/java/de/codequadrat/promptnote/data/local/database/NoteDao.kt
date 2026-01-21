@@ -110,6 +110,18 @@ interface NoteDao {
     fun getNotesWithActiveReminders(currentTime: Long = System.currentTimeMillis()): Flow<List<NoteWithTags>>
     
     /**
+     * Holt alle Notizen mit aktivem Reminder (einmalig, fuer BootReceiver).
+     */
+    @Transaction
+    @Query("""
+        SELECT * FROM notes 
+        WHERE reminderAt IS NOT NULL 
+        AND reminderAt > :currentTime
+        ORDER BY reminderAt ASC
+    """)
+    suspend fun getNotesWithActiveRemindersOnce(currentTime: Long): List<NoteWithTags>
+    
+    /**
      * Holt alle Notizen mit Reminder (aktiv und vergangen).
      */
     @Transaction

@@ -11,12 +11,16 @@
 package de.codequadrat.promptnote.ui.screens.notedetail
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -25,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,14 +45,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.codequadrat.promptnote.ui.components.AppBackground
 import de.codequadrat.promptnote.ui.components.ReminderDialog
 import de.codequadrat.promptnote.ui.screens.home.components.MoodChangeDialog
 import de.codequadrat.promptnote.ui.screens.notedetail.components.AddPointSheet
 import de.codequadrat.promptnote.ui.screens.notedetail.components.DeleteConfirmDialog
 import de.codequadrat.promptnote.ui.screens.notedetail.components.NoteDetailTopBar
 import de.codequadrat.promptnote.ui.screens.notedetail.components.NoteEditor
+import de.codequadrat.promptnote.ui.screens.notedetail.components.TagInputDialog
+import de.codequadrat.promptnote.ui.screens.notedetail.components.TagSection
+import de.codequadrat.promptnote.ui.theme.GlassPrimary
+import de.codequadrat.promptnote.ui.theme.glassColors
 
 // MARK: - NoteDetailScreen
 /**
@@ -123,7 +133,7 @@ fun NoteDetailScreen(
         )
     }
 
-    // ✅ Reminder Dialog (T-017)
+    // Reminder Dialog (T-017)
     if (uiState.showReminderDialog) {
         ReminderDialog(
             initialReminder = uiState.note?.reminderAt,
@@ -132,11 +142,25 @@ fun NoteDetailScreen(
             onDelete = if (uiState.hasReminder) viewModel::deleteReminder else null
         )
     }
+    
+    // Tag Dialog (T-016)
+    if (uiState.showTagDialog) {
+        TagInputDialog(
+            existingTags = uiState.tags,
+            allTags = uiState.allTags,
+            onDismiss = viewModel::closeTagDialog,
+            onAddTag = viewModel::addTagToNote,
+            onRemoveTag = viewModel::removeTagFromNote
+        )
+    }
 
     // MARK: - Scaffold
 
-    Scaffold(
-        topBar = {
+    // App Background mit automatischem Light/Dark Mode
+    AppBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
             NoteDetailTopBar(
                 mood = uiState.currentMood,
                 isFavorite = uiState.isFavorite,
@@ -158,22 +182,37 @@ fun NoteDetailScreen(
         floatingActionButton = {
             // FAB nur anzeigen wenn Notiz geladen und nicht neue leere Notiz
             if (!uiState.isLoading && !uiState.isNewNote) {
-                ExtendedFloatingActionButton(
-                    onClick = viewModel::openAddPointSheet,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    shape = RoundedCornerShape(16.dp)
+                val glassTheme = MaterialTheme.glassColors
+                
+                // Kompakter Glass-FAB
+                Row(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha),
+                            shape = RoundedCornerShape(22.dp)
+                        )
+                        .clickable { viewModel.openAddPointSheet() }
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = null
+                        contentDescription = null,
+                        tint = GlassPrimary,
+                        modifier = Modifier.padding(end = 8.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Punkt hinzufügen",
+                        text = "Punkt",
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = FontWeight.Medium
-                        )
+                        ),
+                        color = GlassPrimary
                     )
                 }
             }
@@ -185,20 +224,25 @@ fun NoteDetailScreen(
             uiState = uiState,
             onTitleChange = viewModel::updateTitle,
             onBodyChange = viewModel::updateBody,
+            onAddTagClick = viewModel::openTagDialog,
+            onRemoveTag = viewModel::removeTagFromNote,
             modifier = Modifier.padding(innerPadding)
         )
+    }
     }
 }
 
 // MARK: - NoteDetailContent
 /**
- * Content für den Note Detail Screen.
+ * Content fuer den Note Detail Screen.
  */
 @Composable
 private fun NoteDetailContent(
     uiState: NoteDetailUiState,
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
+    onAddTagClick: () -> Unit,
+    onRemoveTag: (de.codequadrat.promptnote.domain.model.Tag) -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Loading State
@@ -257,6 +301,19 @@ private fun NoteDetailContent(
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
+        
+        // Tag Section (T-016)
+        TagSection(
+            tags = uiState.tags,
+            onAddTagClick = onAddTagClick,
+            onRemoveTag = onRemoveTag
+        )
+        
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
+            thickness = 1.dp,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
 
         // Editor
         NoteEditor(

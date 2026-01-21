@@ -3,9 +3,10 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 19.01.26
+ * Updated: 20.01.26 - Ultra Thin Glass Design
  *
- * Beschreibung: Material 3 Theme für PromptNote.
- * Unterstützt Dark/Light Mode mit Glassmorphism-Stil.
+ * Beschreibung: Material 3 Theme fuer PromptNote.
+ * Ultra Thin Glass Design mit modernem Glasmorphismus-Look.
  */
 
 package de.codequadrat.promptnote.ui.theme
@@ -19,7 +20,84 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+
+// =============================================================================
+// MARK: - GLASS THEME CONFIGURATION
+// =============================================================================
+
+/**
+ * Glass Theme Konfiguration fuer einfachen Zugriff auf Glass-spezifische Farben.
+ */
+data class GlassThemeColors(
+    val glassBackground: Color,
+    val glassBackgroundAlpha: Float,
+    val glassBorder: Color,
+    val glassBorderAlpha: Float,
+    val glassGlow: Color,
+    val glassGlowAlpha: Float,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textTertiary: Color,
+    val iconDefault: Color,
+    val iconActive: Color,
+    val isDark: Boolean
+)
+
+val LocalGlassTheme = staticCompositionLocalOf {
+    GlassThemeColors(
+        glassBackground = GlassSurface.darkBackground,
+        glassBackgroundAlpha = GlassSurface.darkBackgroundAlpha,
+        glassBorder = GlassSurface.darkBorder,
+        glassBorderAlpha = GlassSurface.darkBorderAlpha,
+        glassGlow = GlassSurface.darkGlow,
+        glassGlowAlpha = GlassSurface.darkGlowAlpha,
+        textPrimary = GlassTextPrimaryDark,
+        textSecondary = GlassTextSecondaryDark,
+        textTertiary = GlassTextTertiaryDark,
+        iconDefault = GlassIconDark,
+        iconActive = GlassIconActive,
+        isDark = true
+    )
+}
+
+// MARK: - Dark Glass Theme
+private val DarkGlassTheme = GlassThemeColors(
+    glassBackground = GlassSurface.darkBackground,
+    glassBackgroundAlpha = GlassSurface.darkBackgroundAlpha,
+    glassBorder = GlassSurface.darkBorder,
+    glassBorderAlpha = GlassSurface.darkBorderAlpha,
+    glassGlow = GlassSurface.darkGlow,
+    glassGlowAlpha = GlassSurface.darkGlowAlpha,
+    textPrimary = GlassTextPrimaryDark,
+    textSecondary = GlassTextSecondaryDark,
+    textTertiary = GlassTextTertiaryDark,
+    iconDefault = GlassIconDark,
+    iconActive = GlassIconActive,
+    isDark = true
+)
+
+// MARK: - Light Glass Theme
+private val LightGlassTheme = GlassThemeColors(
+    glassBackground = GlassSurface.lightBackground,
+    glassBackgroundAlpha = GlassSurface.lightBackgroundAlpha,
+    glassBorder = GlassSurface.lightBorder,
+    glassBorderAlpha = GlassSurface.lightBorderAlpha,
+    glassGlow = GlassSurface.lightGlow,
+    glassGlowAlpha = GlassSurface.lightGlowAlpha,
+    textPrimary = GlassTextPrimaryLight,
+    textSecondary = GlassTextSecondaryLight,
+    textTertiary = GlassTextTertiaryLight,
+    iconDefault = GlassIconLight,
+    iconActive = GlassIconActive,
+    isDark = false
+)
+
+// =============================================================================
+// MARK: - MATERIAL 3 COLOR SCHEMES
+// =============================================================================
 
 // MARK: - Dark Color Scheme
 private val DarkColorScheme = darkColorScheme(
@@ -33,16 +111,24 @@ private val DarkColorScheme = darkColorScheme(
     onSecondaryContainer = OnSecondaryContainerDark,
     tertiary = TertiaryDark,
     onTertiary = OnTertiaryDark,
+    tertiaryContainer = TertiaryContainerDark,
+    onTertiaryContainer = OnTertiaryContainerDark,
     background = BackgroundDark,
-    onBackground = TextPrimaryDark,
+    onBackground = OnBackgroundDark,
     surface = SurfaceDark,
-    onSurface = TextPrimaryDark,
-    surfaceVariant = SurfaceDark,
-    onSurfaceVariant = TextSecondaryDark,
-    error = AccentError,
-    onError = OnPrimaryDark,
-    outline = GlassWhite.copy(alpha = GlassBorderAlpha),
-    outlineVariant = GlassWhite.copy(alpha = GlassBackgroundAlpha)
+    onSurface = OnSurfaceDark,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    error = GlassError,
+    onError = Color.White,
+    errorContainer = GlassError.copy(alpha = 0.2f),
+    onErrorContainer = GlassErrorLight,
+    outline = OutlineDark,
+    outlineVariant = OutlineVariantDark,
+    scrim = ScrimDark,
+    inverseSurface = SurfaceLight,
+    inverseOnSurface = OnSurfaceLight,
+    inversePrimary = PrimaryLight
 )
 
 // MARK: - Light Color Scheme
@@ -57,25 +143,37 @@ private val LightColorScheme = lightColorScheme(
     onSecondaryContainer = OnSecondaryContainerLight,
     tertiary = TertiaryLight,
     onTertiary = OnTertiaryLight,
+    tertiaryContainer = TertiaryContainerLight,
+    onTertiaryContainer = OnTertiaryContainerLight,
     background = BackgroundLight,
-    onBackground = TextPrimaryLight,
+    onBackground = OnBackgroundLight,
     surface = SurfaceLight,
-    onSurface = TextPrimaryLight,
-    surfaceVariant = SurfaceLight,
-    onSurfaceVariant = TextSecondaryLight,
-    error = AccentError,
-    onError = OnPrimaryLight,
-    outline = TextSecondaryLight.copy(alpha = 0.2f),
-    outlineVariant = TextSecondaryLight.copy(alpha = 0.1f)
+    onSurface = OnSurfaceLight,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    error = GlassError,
+    onError = Color.White,
+    errorContainer = GlassError.copy(alpha = 0.1f),
+    onErrorContainer = GlassErrorLight,
+    outline = OutlineLight,
+    outlineVariant = OutlineVariantLight,
+    scrim = ScrimLight,
+    inverseSurface = SurfaceDark,
+    inverseOnSurface = OnSurfaceDark,
+    inversePrimary = PrimaryDark
 )
 
-// MARK: - Theme Composable
+// =============================================================================
+// MARK: - THEME COMPOSABLE
+// =============================================================================
+
 @Composable
 fun PromptNoteTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
+    dynamicColor: Boolean = false,  // Deaktiviert fuer konsistentes Glass Design
     content: @Composable () -> Unit
 ) {
+    // Material Color Scheme
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
@@ -85,9 +183,13 @@ fun PromptNoteTheme(
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
+    
+    // Glass Theme
+    val glassTheme = if (darkTheme) DarkGlassTheme else LightGlassTheme
 
     CompositionLocalProvider(
-        LocalSpacing provides Spacing()
+        LocalSpacing provides Spacing(),
+        LocalGlassTheme provides glassTheme
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -98,7 +200,20 @@ fun PromptNoteTheme(
     }
 }
 
-// MARK: - Theme Extensions
+// =============================================================================
+// MARK: - THEME EXTENSIONS
+// =============================================================================
+
+/**
+ * Einfacher Zugriff auf Glass Theme Farben.
+ */
+val MaterialTheme.glassColors: GlassThemeColors
+    @Composable
+    get() = LocalGlassTheme.current
+
+/**
+ * Prueft ob Dark Theme aktiv ist.
+ */
 val MaterialTheme.isDarkTheme: Boolean
     @Composable
     get() = isSystemInDarkTheme()

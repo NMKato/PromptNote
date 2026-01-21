@@ -2,13 +2,15 @@
  * ReminderReceiver.kt
  * PromptNote
  *
+ * Created by Nikolas Kato on 20.01.26
+ *
  * Beschreibung:
- * - Wird vom AlarmManager ausgelöst
+ * - Wird vom AlarmManager ausgeloest
  * - Baut Notification-Inhalt aus Extras
- * - Zeigt Notification an
+ * - Zeigt Notification mit Deep-Link an
  */
 
-package de.codequadrat.promptnote.reminder
+package de.codequadrat.promptnote.ui.screens.reminder
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -22,7 +24,6 @@ class ReminderReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
 
-        // Debug: siehst du in Logcat (Filter: ReminderReceiver)
         Log.d("ReminderReceiver", "onReceive noteId=$noteId title=$title")
 
         // Notification-ID: stabil pro Notiz
@@ -31,6 +32,7 @@ class ReminderReceiver : BroadcastReceiver() {
         ReminderNotifications.showReminder(
             context = context,
             notificationId = notificationId,
+            noteId = noteId,
             title = title,
             body = body
         )
@@ -44,7 +46,7 @@ class ReminderReceiver : BroadcastReceiver() {
 }
 
 /**
- * Hilfsfunktion: verhindert Crash bei großen Longs.
+ * Hilfsfunktion: verhindert Crash bei grossen Longs.
  */
 private fun Long.toIntSafe(): Int {
     val max = Int.MAX_VALUE.toLong()

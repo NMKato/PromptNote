@@ -3,9 +3,10 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 19.01.26
+ * Updated: 21.01.26 - NotesFromHome Route fuer Back-Navigation
  *
- * Beschreibung: Sealed Class für alle App-Screens.
- * Definiert Routes für Navigation-Compose.
+ * Beschreibung: Sealed Class fuer alle App-Screens.
+ * Definiert Routes fuer Navigation-Compose.
  */
 
 package de.codequadrat.promptnote.ui.navigation
@@ -23,25 +24,26 @@ import androidx.compose.material.icons.outlined.Description
 
 // MARK: - Screen Sealed Class
 /**
- * Sealed Class für alle App-Screens.
+ * Sealed Class fuer alle App-Screens.
  *
  * Unterteilt in:
  * - Bottom Navigation Screens (mit Bottom Bar sichtbar)
  * - Full Screen Destinations (ohne Bottom Bar)
  *
- * @property route Eindeutige Route für Navigation
+ * @property route Eindeutige Route fuer Navigation
  */
 sealed class Screen(val route: String) {
     
     // MARK: - Bottom Navigation Screens
     
     /**
-     * Home Screen - Übersicht mit letzten Notizen und Quick Actions.
+     * Home Screen - Uebersicht mit letzten Notizen und Quick Actions.
      */
     data object Home : Screen("home")
     
     /**
      * Notes Screen - Liste aller Notizen mit Suche und Filter.
+     * Wird ueber Bottom Tab erreicht (ohne Back-Button).
      */
     data object Notes : Screen("notes")
     
@@ -58,6 +60,11 @@ sealed class Screen(val route: String) {
     // MARK: - Full Screen Destinations (ohne Bottom Bar)
     
     /**
+     * Splash Screen - Logo und App-Name beim Start.
+     */
+    data object Splash : Screen("splash")
+    
+    /**
      * Onboarding Screen - Mood-Auswahl beim ersten Start.
      */
     data object Onboarding : Screen("onboarding")
@@ -68,9 +75,15 @@ sealed class Screen(val route: String) {
     data object QuickCapture : Screen("quick_capture")
     
     /**
+     * Notes von Home - Liste aller Notizen MIT Back-Button.
+     * Wird ueber "Alle anzeigen" auf Home erreicht.
+     */
+    data object NotesFromHome : Screen("notes_from_home")
+    
+    /**
      * Note Detail Screen - Notiz anzeigen/bearbeiten.
      *
-     * @param noteId ID der Notiz (0 für neue Notiz)
+     * @param noteId ID der Notiz (0 fuer neue Notiz)
      */
     data object NoteDetail : Screen("note_detail/{noteId}") {
         fun createRoute(noteId: Long): String = "note_detail/$noteId"
@@ -78,7 +91,7 @@ sealed class Screen(val route: String) {
     }
     
     /**
-     * Tag Notes Screen - Notizen für einen bestimmten Tag.
+     * Tag Notes Screen - Notizen fuer einen bestimmten Tag.
      *
      * @param tagId ID des Tags
      */
@@ -90,12 +103,12 @@ sealed class Screen(val route: String) {
 
 // MARK: - Bottom Navigation Item
 /**
- * Datenklasse für Bottom Navigation Items.
+ * Datenklasse fuer Bottom Navigation Items.
  *
- * @property screen Der zugehörige Screen
+ * @property screen Der zugehoerige Screen
  * @property label Anzeige-Label
- * @property selectedIcon Icon wenn ausgewählt
- * @property unselectedIcon Icon wenn nicht ausgewählt
+ * @property selectedIcon Icon wenn ausgewaehlt
+ * @property unselectedIcon Icon wenn nicht ausgewaehlt
  */
 data class BottomNavItem(
     val screen: Screen,
@@ -137,19 +150,21 @@ val bottomNavItems = listOf(
 
 // MARK: - Helper Functions
 /**
- * Prüft ob ein Screen zur Bottom Navigation gehört.
+ * Prueft ob ein Screen zur Bottom Navigation gehoert.
  */
 fun Screen.isBottomNavScreen(): Boolean {
     return this in listOf(Screen.Home, Screen.Notes, Screen.Reminders, Screen.Settings)
 }
 
 /**
- * Prüft ob eine Route zur Bottom Navigation gehört.
+ * Prueft ob eine Route zur Bottom Navigation gehoert.
+ * NotesFromHome zeigt auch die Bottom Bar, aber mit Back-Button.
  */
 fun String.isBottomNavRoute(): Boolean {
     return this in listOf(
         Screen.Home.route,
         Screen.Notes.route,
+        Screen.NotesFromHome.route,
         Screen.Reminders.route,
         Screen.Settings.route
     )

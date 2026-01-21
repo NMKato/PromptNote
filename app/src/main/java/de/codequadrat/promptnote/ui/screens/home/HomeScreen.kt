@@ -3,13 +3,15 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 20.01.26 - Ultra Thin Glass Design
  *
- * Beschreibung: Home-Screen von PromptNote.
+ * Beschreibung: Home-Screen von PromptNote mit Glass Design.
  * Zeigt aktuellen Mood, letzte Notizen und Quick-Actions.
  */
 
 package de.codequadrat.promptnote.ui.screens.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -29,16 +31,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
+import de.codequadrat.promptnote.ui.components.AppBackground
 import de.codequadrat.promptnote.ui.screens.home.components.EmptyState
 import de.codequadrat.promptnote.ui.screens.home.components.MoodChangeDialog
 import de.codequadrat.promptnote.ui.screens.home.components.MoodHeader
 import de.codequadrat.promptnote.ui.screens.home.components.RecentNotesList
+import de.codequadrat.promptnote.ui.theme.GlassPrimary
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
 import java.time.LocalDateTime
 
 // MARK: - HomeScreen
 /**
- * Home-Screen der App.
+ * Home-Screen der App mit Glass Design.
  *
  * @param viewModel ViewModel für State und Actions
  * @param onNoteClick Callback wenn auf eine Notiz geklickt wird
@@ -90,53 +94,56 @@ private fun HomeContent(
         )
     }
     
-    // Loading State
-    if (uiState.isLoading) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+    // App Background mit automatischem Light/Dark Mode
+    AppBackground {
+        // Loading State
+        if (uiState.isLoading) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = GlassPrimary
+                )
+            }
+            return@AppBackground
+        }
+        
+        // Content
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
         ) {
-            CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.primary
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            // Mood Header
+            MoodHeader(
+                greeting = uiState.greeting,
+                currentMood = uiState.currentMood,
+                onMoodChangeClick = onMoodChangeClick
             )
+            
+            Spacer(modifier = Modifier.height(32.dp))
+            
+            // Recent Notes oder Empty State
+            if (uiState.recentNotes.isEmpty()) {
+                EmptyState(
+                    onCreateNoteClick = onCreateNoteClick
+                )
+            } else {
+                RecentNotesList(
+                    notes = uiState.recentNotes,
+                    onNoteClick = onNoteClick,
+                    onFavoriteClick = onFavoriteClick,
+                    onSeeAllClick = onSeeAllNotesClick
+                )
+            }
+            
+            // Bottom padding fuer FAB
+            Spacer(modifier = Modifier.height(80.dp))
         }
-        return
-    }
-    
-    // Content
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
-    ) {
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        // Mood Header
-        MoodHeader(
-            greeting = uiState.greeting,
-            currentMood = uiState.currentMood,
-            onMoodChangeClick = onMoodChangeClick
-        )
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
-        // Recent Notes oder Empty State
-        if (uiState.recentNotes.isEmpty()) {
-            EmptyState(
-                onCreateNoteClick = onCreateNoteClick
-            )
-        } else {
-            RecentNotesList(
-                notes = uiState.recentNotes,
-                onNoteClick = onNoteClick,
-                onFavoriteClick = onFavoriteClick,
-                onSeeAllClick = onSeeAllNotesClick
-            )
-        }
-        
-        // Bottom padding für FAB
-        Spacer(modifier = Modifier.height(80.dp))
     }
 }
 
@@ -154,47 +161,18 @@ private fun HomeScreenPreview() {
                     Note(
                         id = 1,
                         title = "Meeting Notes",
-                        body = "• Punkt 1\n• Punkt 2",
+                        body = "- Punkt 1\n- Punkt 2",
                         mood = Mood.FOCUSED,
                         isFavorite = true,
                         updatedAt = LocalDateTime.now().minusMinutes(5)
                     ),
                     Note(
                         id = 2,
-                        body = "Neue Idee für das Projekt",
+                        body = "Neue Idee fuer das Projekt",
                         mood = Mood.CREATIVE,
                         updatedAt = LocalDateTime.now().minusHours(2)
-                    ),
-                    Note(
-                        id = 3,
-                        title = "TODO Liste",
-                        body = "• Einkaufen\n• Sport",
-                        mood = Mood.NEUTRAL,
-                        updatedAt = LocalDateTime.now().minusDays(1)
                     )
                 )
-            ),
-            onMoodChangeClick = {},
-            onMoodSelected = {},
-            onMoodDialogDismiss = {},
-            onNoteClick = {},
-            onFavoriteClick = {},
-            onCreateNoteClick = {},
-            onSeeAllNotesClick = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-private fun HomeScreenEmptyPreview() {
-    PromptNoteTheme {
-        HomeContent(
-            uiState = HomeUiState(
-                currentMood = Mood.NEUTRAL,
-                greeting = "Guten Tag",
-                isLoading = false,
-                recentNotes = emptyList()
             ),
             onMoodChangeClick = {},
             onMoodSelected = {},

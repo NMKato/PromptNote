@@ -28,8 +28,9 @@ import kotlinx.coroutines.launch
 
 // MARK: - QuickCapture UI State
 /**
- * UI State für den Quick Capture Screen.
+ * UI State fuer den Quick Capture Screen.
  *
+ * @property noteTitle Der optionale Titel (manuell eingegeben)
  * @property noteText Der eingegebene Text
  * @property currentMood Der aktuelle Mood (aus DataStore)
  * @property isSaving Ob gerade gespeichert wird
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
  * @property errorMessage Fehlermeldung falls vorhanden
  */
 data class QuickCaptureUiState(
+    val noteTitle: String = "",
     val noteText: String = "",
     val currentMood: Mood = Mood.NEUTRAL,
     val isSaving: Boolean = false,
@@ -46,15 +48,28 @@ data class QuickCaptureUiState(
     val errorMessage: String? = null
 ) {
     /**
-     * Prüft ob der Speichern-Button aktiviert sein soll.
+     * Prueft ob der Speichern-Button aktiviert sein soll.
      */
     val canSave: Boolean
         get() = noteText.isNotBlank() && !isSaving
     
     /**
-     * Generiert einen Titel aus dem ersten Satz (optional).
+     * Gibt den finalen Titel zurueck.
+     * Manueller Titel hat Prioritaet, sonst automatisch generiert.
      */
-    val generatedTitle: String?
+    val finalTitle: String?
+        get() {
+            // Manueller Titel hat Prioritaet
+            if (noteTitle.isNotBlank()) return noteTitle.trim()
+            
+            // Sonst automatisch generieren
+            return generatedTitle
+        }
+    
+    /**
+     * Generiert einen Titel aus dem ersten Satz (wenn kein manueller Titel).
+     */
+    private val generatedTitle: String?
         get() {
             if (noteText.isBlank()) return null
             
@@ -71,6 +86,12 @@ data class QuickCaptureUiState(
             
             return firstLine
         }
+    
+    /**
+     * Prueft ob ein Titel manuell eingegeben wurde.
+     */
+    val hasManualTitle: Boolean
+        get() = noteTitle.isNotBlank()
 }
 
 // MARK: - QuickCaptureViewModel
@@ -114,6 +135,13 @@ class QuickCaptureViewModel(
     // MARK: - Actions
     
     /**
+     * Aktualisiert den Notiz-Titel.
+     */
+    fun updateNoteTitle(title: String) {
+        _uiState.update { it.copy(noteTitle = title, errorMessage = null) }
+    }
+    
+    /**
      * Aktualisiert den Notiz-Text.
      */
     fun updateNoteText(text: String) {
@@ -142,17 +170,27 @@ class QuickCaptureViewModel(
             _uiState.update { it.copy(isSaving = true, errorMessage = null) }
             
             try {
+                // Titel und Body intelligent trennen
+                val finalTitle = currentState.finalTitle
+                val bodyText = if (!currentState.hasManualTitle && finalTitle != null) {
+                    // Wenn Titel automatisch generiert wurde, erste Zeile vom Body entfernen
+                    currentState.noteText.lines().drop(1).joinToString("\n").trim()
+                } else {
+                    // Bei manuellem Titel oder keinem Titel: Body bleibt vollstaendig
+                    currentState.noteText.trim()
+                }
+                
                 // Notiz erstellen
                 val note = Note(
-                    title = currentState.generatedTitle,
-                    body = currentState.noteText.trim(),
+                    title = finalTitle,
+                    body = bodyText.ifBlank { finalTitle ?: "" },
                     mood = currentState.currentMood
                 )
                 
                 // Speichern
                 val noteId = noteRepository.createNote(note)
                 
-                // Aktuellen Mood auch in DataStore speichern (für nächste Notiz)
+                // Aktuellen Mood auch in DataStore speichern (fuer naechste Notiz)
                 userPreferencesDataStore.setCurrentMood(currentState.currentMood)
                 
                 _uiState.update { 
