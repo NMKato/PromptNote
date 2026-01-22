@@ -215,6 +215,9 @@ fun NoteDetailScreen(
                     isFavorite = uiState.isFavorite,
                     hasReminder = uiState.hasReminder,
                     isSaving = uiState.isSaving,
+                    isCompleted = uiState.note?.isCompleted ?: false,
+                    onCompletedClick = viewModel::toggleCompleted,
+
                     onBackClick = {
                         viewModel.onBackNavigation()
                         onNavigateBack()

@@ -99,6 +99,8 @@ sealed class Screen(val route: String) {
         fun createRoute(tagId: Long): String = "tag_notes/$tagId"
         const val ARG_TAG_ID = "tagId"
     }
+
+    data object CompletedNotes : Screen("completed_notes")
 }
 
 // MARK: - Bottom Navigation Item

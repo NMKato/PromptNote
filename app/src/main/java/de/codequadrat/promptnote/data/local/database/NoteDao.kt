@@ -209,4 +209,45 @@ interface NoteDao {
      */
     @Query("DELETE FROM notes")
     suspend fun deleteAllNotes()
+
+    // Erledigte Notes (mit Tags)
+    @Transaction
+    @Query("""
+        SELECT * FROM notes
+        WHERE isCompleted = 1
+        ORDER BY COALESCE(completedAt, updatedAt) DESC
+    """)
+    fun getCompletedNotesWithTags(): Flow<List<NoteWithTags>>
+
+    // Offene Notes(mit Tags)
+    @Transaction
+    @Query("""
+        SELECT * FROM notes
+        WHERE isCompleted = 0
+        ORDER BY updatedAt DESC
+    """)
+    fun getOpenNotesWithTags(): Flow<List<NoteWithTags>>
+
+    // Toggle Complete
+    @Query("""
+        UPDATE notes
+        SET isCompleted = :completed,
+        completedAt = :completedAt,
+        updatedAt = :timestamp
+        WHERE id = :noteId
+    """)
+    suspend fun setCompleted(
+        noteId: Long,
+        completed: Boolean,
+        completedAt: Long?,
+        timestamp: Long = System.currentTimeMillis()
+    )
+
+    // Alle erledigten löschen
+    @Query("DELETE FROM notes WHERE isCompleted = 1")
+    suspend fun deleteAllCompleted()
+
+    // Selektierte IDs löschen
+    @Query("DELETE FROM notes WHERE id IN (:noteIds)")
+    suspend fun deleteNotesByIds(noteIds: List<Long>)
 }

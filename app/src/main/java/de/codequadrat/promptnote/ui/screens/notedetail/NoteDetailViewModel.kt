@@ -39,6 +39,7 @@ import de.codequadrat.promptnote.domain.usecase.GenerateSuggestionsUseCase
 import de.codequadrat.promptnote.domain.usecase.UpdateLearningWeightsUseCase
 import de.codequadrat.promptnote.ui.components.AI_TRIGGER_MIN_CHARS
 import de.codequadrat.promptnote.ui.navigation.Screen
+import de.codequadrat.promptnote.ui.screens.noteslist.NotesListViewModel.Companion.DEBOUNCE_DELAY_MS
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -949,6 +950,41 @@ class NoteDetailViewModel(
                 _uiState.update { it.copy(note = updated) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = "Fehler beim Aendern des Favoriten: ${e.message}") }
+            }
+        }
+    }
+
+    // MARK: - Toggle Completed
+    fun toggleCompleted() {
+        val state = _uiState.value
+        var note = state.note ?: return
+
+        viewModelScope.launch {
+            try {
+                //wenn Note noch keine ID hat: erst speichern/erstellen
+                if (note.id == 0L && state.isNewNote) {
+                    val newId = noteRepository.createNote(
+                        note.copy(
+                            title = state.title.ifBlank { null },
+                            body = state.body,
+                            updatedAt = LocalDateTime.now()
+                        )
+                    )
+                    note = noteRepository.getNoteByIdOnce(newId) ?: return@launch
+                    _uiState.update { it.copy(isNewNote = false, note = note) }
+                }
+                val newValue = !(note.isCompleted)
+                noteRepository.setCompleted(note.id, newValue)
+
+                val updated = note.copy(
+                    isCompleted = newValue,
+                    completedAt = if(newValue) LocalDateTime.now() else null,
+                    updatedAt = LocalDateTime.now()
+                )
+
+                _uiState.update { it.copy(note = updated) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Fehler beim Erledigt setzen: ${e.message}") }
             }
         }
     }
