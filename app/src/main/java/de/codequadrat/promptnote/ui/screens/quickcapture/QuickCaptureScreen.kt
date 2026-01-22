@@ -108,6 +108,13 @@ fun QuickCaptureScreen(
     val speechState by speechRecognizerHelper.state.collectAsState()
     val partialResult by speechRecognizerHelper.partialResult.collectAsState()
     
+    // Speech Recognition Available Check (mit Logging)
+    val isSpeechAvailable = remember {
+        val available = speechRecognizerHelper.isAvailable()
+        android.util.Log.d("QuickCapture", "Speech Recognition available: $available")
+        available
+    }
+    
     // Permission State
     var hasAudioPermission by remember {
         mutableStateOf(
@@ -180,9 +187,6 @@ fun QuickCaptureScreen(
         }
     }
     
-    // Speech Recognition Available Check
-    val isSpeechAvailable = remember { speechRecognizerHelper.isAvailable() }
-    
     // Voice Button State - Permission sollte nicht UNAVAILABLE setzen
     val voiceButtonState = when {
         !isSpeechAvailable -> VoiceRecordingState.UNAVAILABLE
@@ -208,18 +212,23 @@ fun QuickCaptureScreen(
             onSave = viewModel::saveNote,
             onClose = onNavigateBack,
             onVoiceButtonClick = {
+                android.util.Log.d("QuickCapture", "Voice button clicked. State: $voiceButtonState, Permission: $hasAudioPermission")
                 when (voiceButtonState) {
                     VoiceRecordingState.IDLE -> {
                         if (hasAudioPermission) {
+                            android.util.Log.d("QuickCapture", "Starting speech recognition...")
                             speechRecognizerHelper.startListening()
                         } else {
+                            android.util.Log.d("QuickCapture", "Requesting audio permission...")
                             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     }
                     VoiceRecordingState.RECORDING -> {
+                        android.util.Log.d("QuickCapture", "Stopping speech recognition...")
                         speechRecognizerHelper.stopListening()
                     }
                     VoiceRecordingState.UNAVAILABLE -> {
+                        android.util.Log.d("QuickCapture", "Speech unavailable, requesting permission anyway...")
                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     }
                     else -> {}
