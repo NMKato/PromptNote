@@ -1,0 +1,39 @@
+# local.properties.template
+# PromptNote - API Key Configuration
+#
+# Created by Nikolas Kato on 21.01.26
+#
+# WICHTIG: Kopiere diese Datei zu "local.properties" und trage deinen API Key ein.
+# Die Datei "local.properties" wird NICHT ins Git Repository hochgeladen!
+#
+# Schritte:
+# 1. Kopiere diese Datei: cp local.properties.template local.properties
+# 2. Ersetze YOUR_API_KEY_HERE mit deinem echten OpenAI API Key
+# 3. Sync Gradle (File -> Sync Project with Gradle Files)
+
+# Android SDK Pfad (wird automatisch gesetzt)
+# sdk.dir=/Users/username/Library/Android/sdk
+
+# =============================================================================
+# OpenAI API Configuration
+# =============================================================================
+
+# OpenAI API Key (https://platform.openai.com/api-keys)
+# Format: sk-proj-xxxxxxxxxxxxxxxxxxxx
+OPENAI_API_KEY=YOUR_API_KEY_HERE
+
+# OpenAI Model (Standard: gpt-4o)
+OPENAI_MODEL=gpt-4o
+
+# OpenAI API Base URL (Standard: https://api.openai.com/v1)
+OPENAI_BASE_URL=https://api.openai.com/v1
+
+# =============================================================================
+# SICHERHEITSHINWEISE
+# =============================================================================
+#
+# - NIEMALS den API Key in Code-Dateien schreiben
+# - NIEMALS die local.properties Datei committen
+# - API Key regelmaessig rotieren
+# - Bei Verdacht auf Leak: Key sofort in OpenAI Dashboard deaktivieren
+#
