@@ -161,4 +161,12 @@ interface NoteRepository {
      * Setzt die Tags einer Notiz (ersetzt alle bestehenden).
      */
     suspend fun setNoteTags(noteId: Long, tagIds: List<Long>)
+
+    fun getCompletedNotes(): Flow<List<Note>>
+
+    suspend fun setCompleted(noteId: Long, completed: Boolean)
+
+    suspend fun deleteAllCompleted()
+
+    suspend fun deleteByIds(ids: List<Long>)
 }

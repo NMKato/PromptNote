@@ -258,41 +258,65 @@ class NoteRepositoryImpl(
             noteDao.updateNote(note.copy(updatedAt = System.currentTimeMillis()))
         }
     }
-}
+
+    override fun getCompletedNotes(): Flow<List<Note>> =
+        noteDao.getCompletedNotesWithTags().map { list ->
+            list.map { it.toDomain() }
+        }
+
+    override suspend fun setCompleted(noteId: Long, completed: Boolean) {
+        val completedAt = if (completed) System.currentTimeMillis() else null
+        noteDao.setCompleted(noteId, completed, completedAt)
+    }
+
+    override suspend fun deleteAllCompleted() = noteDao.deleteAllCompleted()
+
+    override suspend fun deleteByIds(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        noteDao.deleteNotesByIds(ids)
+    }
 
 // MARK: - Mapper Extensions
 
-private fun NoteWithTags.toDomain(): Note {
-    return Note(
-        id = note.id,
-        title = note.title,
-        body = note.body,
-        mood = note.mood,
-        tags = tags.map { it.toDomain() },
-        isFavorite = note.isFavorite,
-        createdAt = note.createdAt.toLocalDateTime(),
-        updatedAt = note.updatedAt.toLocalDateTime(),
-        reminderAt = note.reminderAt?.toLocalDateTime()
-    )
-}
+    private fun NoteWithTags.toDomain(): Note {
+        return Note(
+            id = note.id,
+            title = note.title,
+            body = note.body,
+            mood = note.mood,
+            tags = tags.map { it.toDomain() },
+            isFavorite = note.isFavorite,
+            createdAt = note.createdAt.toLocalDateTime(),
+            updatedAt = note.updatedAt.toLocalDateTime(),
+            reminderAt = note.reminderAt?.toLocalDateTime(),
 
-private fun TagEntity.toDomain(): Tag {
-    return Tag(
-        id = id,
-        name = name,
-        createdAt = createdAt.toLocalDateTime()
-    )
-}
+            isCompleted = note.isCompleted,
+            completedAt = note.completedAt?.toLocalDateTime()
 
-private fun Note.toEntity(): NoteEntity {
-    return NoteEntity(
-        id = id,
-        title = title,
-        body = body,
-        mood = mood,
-        isFavorite = isFavorite,
-        createdAt = createdAt.toEpochMilli(),
-        updatedAt = updatedAt.toEpochMilli(),
-        reminderAt = reminderAt?.toEpochMilli()
-    )
+        )
+    }
+
+    private fun TagEntity.toDomain(): Tag {
+        return Tag(
+            id = id,
+            name = name,
+            createdAt = createdAt.toLocalDateTime()
+        )
+    }
+
+    private fun Note.toEntity(): NoteEntity {
+        return NoteEntity(
+            id = id,
+            title = title,
+            body = body,
+            mood = mood,
+            isFavorite = isFavorite,
+            createdAt = createdAt.toEpochMilli(),
+            updatedAt = updatedAt.toEpochMilli(),
+            reminderAt = reminderAt?.toEpochMilli(),
+
+            isCompleted = isCompleted,
+            completedAt = completedAt?.toEpochMilli()
+        )
+    }
 }

@@ -3,6 +3,7 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 19.01.26
+ * Updated: 22.01.26 - isCompleted und completedAt Felder mit Indices
  *
  * Beschreibung: Room Entity für Notizen.
  * Speichert alle Notiz-Daten in der lokalen SQLite-Datenbank.
@@ -11,6 +12,7 @@
 package de.codequadrat.promptnote.data.local.database
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import de.codequadrat.promptnote.domain.model.Mood
 
@@ -26,8 +28,16 @@ import de.codequadrat.promptnote.domain.model.Mood
  * @property createdAt Erstellungszeitpunkt (Unix Timestamp in Millisekunden)
  * @property updatedAt Letzter Änderungszeitpunkt (Unix Timestamp in Millisekunden)
  * @property reminderAt Optionaler Reminder-Zeitpunkt (Unix Timestamp in Millisekunden)
+ * @property isCompleted Ob die Notiz als erledigt markiert ist
+ * @property completedAt Zeitpunkt der Erledigung (Unix Timestamp in Millisekunden)
  */
-@Entity(tableName = "notes")
+@Entity(
+    tableName = "notes",
+    indices = [
+        Index(value = ["isCompleted"]),
+        Index(value = ["completedAt"])
+    ]
+)
 data class NoteEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -44,7 +54,11 @@ data class NoteEntity(
     
     val updatedAt: Long = System.currentTimeMillis(),
     
-    val reminderAt: Long? = null
+    val reminderAt: Long? = null,
+
+    val isCompleted: Boolean = false,
+    
+    val completedAt: Long? = null
 )
 
 // MARK: - Extension Functions
@@ -80,6 +94,28 @@ fun NoteEntity.appendPoint(point: String): NoteEntity {
     }
     return this.copy(
         body = newBody,
+        updatedAt = System.currentTimeMillis()
+    )
+}
+
+/**
+ * Markiert die Notiz als erledigt.
+ */
+fun NoteEntity.markAsCompleted(): NoteEntity {
+    return this.copy(
+        isCompleted = true,
+        completedAt = System.currentTimeMillis(),
+        updatedAt = System.currentTimeMillis()
+    )
+}
+
+/**
+ * Markiert die Notiz als nicht erledigt.
+ */
+fun NoteEntity.markAsIncomplete(): NoteEntity {
+    return this.copy(
+        isCompleted = false,
+        completedAt = null,
         updatedAt = System.currentTimeMillis()
     )
 }

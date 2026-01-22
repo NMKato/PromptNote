@@ -26,10 +26,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +77,11 @@ fun NoteDetailTopBar(
     isFavorite: Boolean,
     hasReminder: Boolean,
     isSaving: Boolean,
+
+    // completed State + action
+    isCompleted: Boolean,
+    onCompletedClick: () -> Unit,
+
     onBackClick: () -> Unit,
     onMoodClick: () -> Unit,
     onFavoriteClick: () -> Unit,
@@ -101,6 +109,15 @@ fun NoteDetailTopBar(
             }
         },
         actions = {
+            IconButton(onClick = onCompletedClick) {
+                Icon(
+                    imageVector = if (isCompleted)
+                        Icons.Filled.CheckCircle
+                    else
+                        Icons.Filled.Done,
+                    contentDescription = if (isCompleted) "Erledigt" else "Als erledigt markieren"
+                )
+            }
             // Mood Chip
             MoodChipSmall(
                 mood = mood,
@@ -196,6 +213,8 @@ private fun NoteDetailTopBarPreview() {
             isFavorite = true,
             hasReminder = false,
             isSaving = false,
+            isCompleted = true,
+            onCompletedClick = {},
             onBackClick = {},
             onMoodClick = {},
             onFavoriteClick = {},
@@ -214,6 +233,8 @@ private fun NoteDetailTopBarSavingPreview() {
             isFavorite = false,
             hasReminder = true,
             isSaving = true,
+            isCompleted = true,
+            onCompletedClick = {},
             onBackClick = {},
             onMoodClick = {},
             onFavoriteClick = {},
@@ -232,6 +253,8 @@ private fun NoteDetailTopBarDarkPreview() {
             isFavorite = true,
             hasReminder = true,
             isSaving = false,
+            isCompleted = true,
+            onCompletedClick = {},
             onBackClick = {},
             onMoodClick = {},
             onFavoriteClick = {},
