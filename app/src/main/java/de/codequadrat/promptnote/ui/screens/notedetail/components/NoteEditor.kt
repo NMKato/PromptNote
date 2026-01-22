@@ -3,24 +3,22 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
- * Updated: 21.01.26 - Titel mehrzeilig, Body ohne Titel-Dopplung
- * Updated: 21.01.26 - TextField statt BasicTextField für Umlaut-Support
+ * Updated: 21.01.26 - Dynamische Höhe, wächst mit Inhalt
  *
  * Beschreibung: Editor-Komponente für Titel und Body einer Notiz.
  * Unterstützt Inline-Bearbeitung mit fokussierbaren Feldern.
+ * Der Editor selbst scrollt NICHT - das Parent (NoteDetailContent) scrollt.
  */
 
 package de.codequadrat.promptnote.ui.screens.notedetail.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,9 +35,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
 
-// MARK: - NoteEditor
+// MARK: - NoteEditorInline
 /**
- * Editor für Titel und Body einer Notiz.
+ * Inline Editor für Titel und Body einer Notiz.
+ * 
+ * WICHTIG: Dieser Editor scrollt NICHT selbst!
+ * Das Parent-Layout (NoteDetailContent) ist scrollbar.
+ * Der Body hat eine kleine Mindesthöhe und wächst dynamisch mit dem Inhalt.
  *
  * @param title Der aktuelle Titel
  * @param body Der aktuelle Body
@@ -49,7 +51,7 @@ import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
  * @param readOnly Ob der Editor schreibgeschützt ist
  */
 @Composable
-fun NoteEditor(
+fun NoteEditorInline(
     title: String,
     body: String,
     onTitleChange: (String) -> Unit,
@@ -70,18 +72,18 @@ fun NoteEditor(
     
     Column(
         modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .fillMaxWidth()
             .padding(horizontal = 16.dp)
     ) {
         Spacer(modifier = Modifier.height(8.dp))
         
-        // MARK: - Title Field
-        // Mehrzeilig erlaubt (max 3 Zeilen)
+        // MARK: - Title Field (max 3 Zeilen)
         TextField(
             value = title,
             onValueChange = onTitleChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp, max = 120.dp),
             textStyle = MaterialTheme.typography.headlineSmall.copy(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -107,25 +109,24 @@ fun NoteEditor(
             colors = transparentColors
         )
         
-        // Divider
+        // Divider zwischen Titel und Body
         HorizontalDivider(
             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
             thickness = 1.dp
         )
         
-        // Spacer für Wortvorschläge
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         
-        // MARK: - Body Field
+        // MARK: - Body Field (Dynamische Höhe - wächst mit Inhalt)
         TextField(
             value = body,
             onValueChange = onBodyChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .heightIn(min = 120.dp), // Kleine Mindesthöhe, wächst automatisch
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onBackground,
-                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.4
+                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.5
             ),
             placeholder = {
                 Text(
@@ -144,17 +145,39 @@ fun NoteEditor(
             colors = transparentColors
         )
         
-        // Bottom padding für Keyboard
-        Spacer(modifier = Modifier.height(100.dp))
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
-// MARK: - Previews
-@Preview(showBackground = true, showSystemUi = true)
+// MARK: - Legacy NoteEditor (für Kompatibilität)
+/**
+ * Legacy Editor - leitet an NoteEditorInline weiter.
+ */
 @Composable
-private fun NoteEditorEmptyPreview() {
+fun NoteEditor(
+    title: String,
+    body: String,
+    onTitleChange: (String) -> Unit,
+    onBodyChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    readOnly: Boolean = false
+) {
+    NoteEditorInline(
+        title = title,
+        body = body,
+        onTitleChange = onTitleChange,
+        onBodyChange = onBodyChange,
+        modifier = modifier,
+        readOnly = readOnly
+    )
+}
+
+// MARK: - Previews
+@Preview(showBackground = true)
+@Composable
+private fun NoteEditorInlineEmptyPreview() {
     PromptNoteTheme {
-        NoteEditor(
+        NoteEditorInline(
             title = "",
             body = "",
             onTitleChange = {},
@@ -163,39 +186,26 @@ private fun NoteEditorEmptyPreview() {
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
+@Preview(showBackground = true)
 @Composable
-private fun NoteEditorWithContentPreview() {
+private fun NoteEditorInlineWithContentPreview() {
     PromptNoteTheme {
-        NoteEditor(
-            title = "Meeting Notes",
-            body = "Heute haben wir über folgende Themen gesprochen:\n\n• Projekt-Timeline\n• Budget-Planung\n• Team-Aufstellung\n\nNächste Schritte:\n1. Kick-off Meeting planen\n2. Requirements dokumentieren",
+        NoteEditorInline(
+            title = "PPSK Website",
+            body = "Redesign. Alle Seiten übernehmen und umgestalten.\n\n• Mit CMS\n• 3D Animation\n• Responsive Layout",
             onTitleChange = {},
             onBodyChange = {}
         )
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
+@Preview(showBackground = true, backgroundColor = 0xFF1A1F2E)
 @Composable
-private fun NoteEditorLongTitlePreview() {
-    PromptNoteTheme {
-        NoteEditor(
-            title = "PPSK Website redesign Modern Ultrathin Material Design",
-            body = "• Mit CMS\n• 3d animation",
-            onTitleChange = {},
-            onBodyChange = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-private fun NoteEditorDarkPreview() {
+private fun NoteEditorInlineDarkPreview() {
     PromptNoteTheme(darkTheme = true) {
-        NoteEditor(
+        NoteEditorInline(
             title = "Abendgedanken",
-            body = "Ein langer Tag geht zu Ende...",
+            body = "Ein langer Tag geht zu Ende...\n\n• Meeting am Morgen\n• Projekt-Review",
             onTitleChange = {},
             onBodyChange = {}
         )

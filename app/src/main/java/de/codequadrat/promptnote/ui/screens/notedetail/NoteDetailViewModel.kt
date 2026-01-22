@@ -3,14 +3,17 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 21.01.26 - AI Suggestions Support
  *
- * Beschreibung: ViewModel für den Note Detail Screen.
+ * Beschreibung: ViewModel fuer den Note Detail Screen.
  * Verwaltet Notiz-Bearbeitung mit Auto-Save (Debounce 500ms).
- * Unterstützt Add Point (Append-Flow) für Incremental Thinking.
+ * Unterstuetzt Add Point (Append-Flow) fuer Incremental Thinking.
+ * NEU: AI Smart Suggestions mit Privacy-First Anonymisierung.
  */
 
 package de.codequadrat.promptnote.ui.screens.notedetail
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -18,12 +21,23 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import de.codequadrat.promptnote.data.local.database.PromptNoteDatabase
 import de.codequadrat.promptnote.data.repository.NoteRepository
 import de.codequadrat.promptnote.data.repository.TagRepository
 import de.codequadrat.promptnote.data.local.datastore.UserPreferencesDataStore
+import de.codequadrat.promptnote.domain.model.AnonymizedDigest
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
+import de.codequadrat.promptnote.domain.model.PIIMapping
+import de.codequadrat.promptnote.domain.model.RejectReasonCode
+import de.codequadrat.promptnote.domain.model.Suggestion
 import de.codequadrat.promptnote.domain.model.Tag
+import de.codequadrat.promptnote.domain.usecase.AnonymizeNoteResult
+import de.codequadrat.promptnote.domain.usecase.AnonymizeNoteUseCase
+import de.codequadrat.promptnote.domain.usecase.GenerateSuggestionsResult
+import de.codequadrat.promptnote.domain.usecase.GenerateSuggestionsUseCase
+import de.codequadrat.promptnote.domain.usecase.UpdateLearningWeightsUseCase
+import de.codequadrat.promptnote.ui.components.AI_TRIGGER_MIN_CHARS
 import de.codequadrat.promptnote.ui.navigation.Screen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,20 +51,21 @@ import java.time.LocalDateTime
 
 // MARK: - NoteDetail UI State
 /**
- * UI State für den Note Detail Screen.
+ * UI State fuer den Note Detail Screen.
  *
  * @property note Die aktuelle Notiz
  * @property title Der bearbeitete Titel
  * @property body Der bearbeitete Body
  * @property isLoading Ob die Notiz geladen wird
  * @property isSaving Ob gerade gespeichert wird
- * @property isDeleted Ob die Notiz gelöscht wurde
- * @property showDeleteDialog Ob der Lösch-Dialog angezeigt wird
+ * @property isDeleted Ob die Notiz geloescht wurde
+ * @property showDeleteDialog Ob der Loesch-Dialog angezeigt wird
  * @property showMoodDialog Ob der Mood-Dialog angezeigt wird
  * @property showAddPointSheet Ob das Add-Point Sheet angezeigt wird
  * @property showReminderDialog Ob der Reminder-Dialog angezeigt wird (T-017)
  * @property errorMessage Fehlermeldung falls vorhanden
  * @property isNewNote Ob es eine neue Notiz ist
+ * @property aiState AI Suggestions State (NEU)
  */
 data class NoteDetailUiState(
     val note: Note? = null,
@@ -71,13 +86,16 @@ data class NoteDetailUiState(
     val allTags: List<Tag> = emptyList(),
 
     val errorMessage: String? = null,
-    val isNewNote: Boolean = false
+    val isNewNote: Boolean = false,
+    
+    // MARK: - AI Suggestions State (NEU)
+    val aiState: AISuggestionsState = AISuggestionsState()
 ) {
 
     // MARK: - Computed Properties
 
     /**
-     * Prüft ob Änderungen vorhanden sind.
+     * Prueft ob Aenderungen vorhanden sind.
      */
     val hasChanges: Boolean
         get() = note?.let {
@@ -125,6 +143,18 @@ data class NoteDetailUiState(
      */
     val updatedAtFormatted: String
         get() = note?.updatedAt?.let { formatDateTime(it) } ?: ""
+    
+    /**
+     * Gesamte Textlaenge (Title + Body).
+     */
+    val totalTextLength: Int
+        get() = title.length + body.length
+    
+    /**
+     * Ob der AI Trigger Button angezeigt werden soll.
+     */
+    val showAITrigger: Boolean
+        get() = totalTextLength >= AI_TRIGGER_MIN_CHARS && !aiState.isLoading
 
     private fun formatDateTime(dateTime: LocalDateTime): String {
         val formatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
@@ -132,22 +162,51 @@ data class NoteDetailUiState(
     }
 }
 
+// MARK: - AI Suggestions State
+/**
+ * State fuer AI Suggestions Feature.
+ */
+data class AISuggestionsState(
+    val isLoading: Boolean = false,
+    val suggestions: List<Suggestion> = emptyList(),
+    val errorMessage: String? = null,
+    val showPreviewDialog: Boolean = false,
+    val showRejectDialog: Boolean = false,
+    val currentDigest: AnonymizedDigest? = null,
+    val currentMappings: List<PIIMapping> = emptyList(),
+    val suggestionToReject: Suggestion? = null
+) {
+    /**
+     * Anzahl neuer (unbearbeiteter) Suggestions.
+     */
+    val newSuggestionsCount: Int
+        get() = suggestions.count { it.isNew }
+    
+    /**
+     * Ob Suggestions vorhanden sind.
+     */
+    val hasSuggestions: Boolean
+        get() = suggestions.isNotEmpty()
+}
+
 // MARK: - NoteDetailViewModel
 /**
- * ViewModel für den Note Detail Screen.
+ * ViewModel fuer den Note Detail Screen.
  *
- * Verantwortlich für:
+ * Verantwortlich fuer:
  * - Laden & Speichern von Notizen
  * - Auto-Save (Debounce)
- * - Mood / Favorit / Löschen
+ * - Mood / Favorit / Loeschen
  * - Add-Point Flow
- * - ✅ Reminder (T-017)
+ * - Reminder (T-017)
+ * - AI Smart Suggestions (NEU)
  */
 class NoteDetailViewModel(
     private val noteRepository: NoteRepository,
     private val tagRepository: TagRepository,
     private val userPreferencesDataStore: UserPreferencesDataStore,
-    private val savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
+    private val context: Context
 ) : ViewModel() {
 
     // MARK: - Properties
@@ -165,20 +224,61 @@ class NoteDetailViewModel(
     private val _uiState = MutableStateFlow(NoteDetailUiState())
 
     /**
-     * Öffentlicher UI State (read-only)
+     * Oeffentlicher UI State (read-only)
      */
     val uiState: StateFlow<NoteDetailUiState> = _uiState.asStateFlow()
 
     /**
-     * Job für Debounce Auto-Save
+     * Job fuer Debounce Auto-Save
      */
     private var autoSaveJob: Job? = null
+    
+    // MARK: - AI Dependencies (Lazy Init)
+    
+    private val database by lazy { PromptNoteDatabase.getInstance(context) }
+    
+    private val generateSuggestionsUseCase by lazy {
+        GenerateSuggestionsUseCase(
+            context = context,
+            suggestionDao = database.suggestionDao(),
+            piiMapDao = database.piiMapDao(),
+            learningWeightsDao = database.learningWeightsDao(),
+            suggestionRequestDao = database.suggestionRequestDao()
+        )
+    }
+    
+    private val updateLearningWeightsUseCase by lazy {
+        UpdateLearningWeightsUseCase(
+            suggestionDao = database.suggestionDao(),
+            learningWeightsDao = database.learningWeightsDao()
+        )
+    }
+    
+    private val anonymizeNoteUseCase by lazy {
+        AnonymizeNoteUseCase(context, database.piiMapDao())
+    }
 
     // MARK: - Init
 
     init {
         loadNote()
         loadAllTags()
+        initializeLearningWeights()
+    }
+    
+    // MARK: - Initialize Learning Weights
+    
+    /**
+     * Initialisiert Learning Weights beim ersten Start.
+     */
+    private fun initializeLearningWeights() {
+        viewModelScope.launch {
+            try {
+                updateLearningWeightsUseCase.initializeWeightsIfNeeded()
+            } catch (e: Exception) {
+                // Ignorieren - nicht kritisch
+            }
+        }
     }
     
     // MARK: - Load All Tags
@@ -197,7 +297,7 @@ class NoteDetailViewModel(
     // MARK: - Load Note
 
     /**
-     * Lädt die Notiz oder erstellt eine neue.
+     * Laedt die Notiz oder erstellt eine neue.
      */
     private fun loadNote() {
         viewModelScope.launch {
@@ -222,7 +322,6 @@ class NoteDetailViewModel(
                     val note = noteRepository.getNoteByIdOnce(noteId)
                     if (note != null) {
                         // Titel und Body extrahieren
-                        // Falls Titel gesetzt und Body mit Titel beginnt -> erste Zeile entfernen
                         val (displayTitle, displayBody) = extractTitleAndBody(note)
                         
                         _uiState.update {
@@ -233,6 +332,9 @@ class NoteDetailViewModel(
                                 body = displayBody
                             )
                         }
+                        
+                        // Bestehende Suggestions laden
+                        loadExistingSuggestions(note.id)
                     } else {
                         _uiState.update {
                             it.copy(
@@ -249,6 +351,28 @@ class NoteDetailViewModel(
                         errorMessage = "Fehler beim Laden: ${e.message}"
                     )
                 }
+            }
+        }
+    }
+    
+    // MARK: - Load Existing Suggestions
+    
+    /**
+     * Laedt bestehende Suggestions fuer eine Notiz.
+     */
+    private fun loadExistingSuggestions(noteId: Long) {
+        viewModelScope.launch {
+            try {
+                val entities = database.suggestionDao().getAllForNote(noteId)
+                val suggestions = entities.map { it.toDomainModel() }
+                
+                _uiState.update { state ->
+                    state.copy(
+                        aiState = state.aiState.copy(suggestions = suggestions)
+                    )
+                }
+            } catch (e: Exception) {
+                // Ignorieren - nicht kritisch
             }
         }
     }
@@ -273,12 +397,12 @@ class NoteDetailViewModel(
 
     /**
      * Plant Auto-Save mit Debounce (500ms).
-     * Prüft ob Auto-Save in den Einstellungen aktiviert ist.
+     * Prueft ob Auto-Save in den Einstellungen aktiviert ist.
      */
     private fun scheduleAutoSave() {
         autoSaveJob?.cancel()
         autoSaveJob = viewModelScope.launch {
-            // Prüfe ob Auto-Save aktiviert ist
+            // Pruefe ob Auto-Save aktiviert ist
             val preferences = userPreferencesDataStore.userPreferences.first()
             if (!preferences.autoSaveEnabled) {
                 // Auto-Save deaktiviert - nicht automatisch speichern
@@ -343,24 +467,383 @@ class NoteDetailViewModel(
         }
     }
 
+    // =========================================================================
+    // MARK: - AI Suggestions Actions (NEU)
+    // =========================================================================
+    
+    /**
+     * Startet die AI-Analyse (zeigt erst Preview Dialog).
+     */
+    fun requestAISuggestions() {
+        val state = _uiState.value
+        val note = state.note ?: return
+        
+        // Pruefe minimale Textlaenge
+        if (state.totalTextLength < AI_TRIGGER_MIN_CHARS) {
+            _uiState.update { 
+                it.copy(errorMessage = "Mindestens $AI_TRIGGER_MIN_CHARS Zeichen erforderlich") 
+            }
+            return
+        }
+        
+        viewModelScope.launch {
+            _uiState.update { it.copy(aiState = it.aiState.copy(isLoading = true)) }
+            
+            try {
+                // Erstelle temporaere Notiz mit aktuellem Inhalt
+                val tempNote = note.copy(
+                    title = state.title.ifBlank { null },
+                    body = state.body
+                )
+                
+                // Anonymisiere fuer Preview
+                val anonymizeResult = anonymizeNoteUseCase.execute(tempNote, saveMappings = false)
+                
+                when (anonymizeResult) {
+                    is AnonymizeNoteResult.Success -> {
+                        _uiState.update { 
+                            it.copy(
+                                aiState = it.aiState.copy(
+                                    isLoading = false,
+                                    showPreviewDialog = true,
+                                    currentDigest = anonymizeResult.digest,
+                                    currentMappings = anonymizeResult.mappings
+                                )
+                            ) 
+                        }
+                    }
+                    is AnonymizeNoteResult.InsufficientContent -> {
+                        _uiState.update { 
+                            it.copy(
+                                aiState = it.aiState.copy(isLoading = false),
+                                errorMessage = "Notiz hat zu wenig Inhalt fuer Analyse"
+                            ) 
+                        }
+                    }
+                    is AnonymizeNoteResult.Error -> {
+                        _uiState.update { 
+                            it.copy(
+                                aiState = it.aiState.copy(isLoading = false),
+                                errorMessage = anonymizeResult.message
+                            ) 
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(
+                        aiState = it.aiState.copy(isLoading = false),
+                        errorMessage = "Fehler bei der Vorbereitung: ${e.message}"
+                    ) 
+                }
+            }
+        }
+    }
+    
+    /**
+     * Schliesst den Preview Dialog.
+     */
+    fun dismissPreviewDialog() {
+        _uiState.update { 
+            it.copy(
+                aiState = it.aiState.copy(
+                    showPreviewDialog = false,
+                    currentDigest = null,
+                    currentMappings = emptyList()
+                )
+            ) 
+        }
+    }
+    
+    /**
+     * Bestaetigt und startet die AI-Generierung.
+     */
+    fun confirmAndGenerateSuggestions() {
+        val state = _uiState.value
+        var note = state.note ?: return
+        
+        viewModelScope.launch {
+            _uiState.update { 
+                it.copy(
+                    aiState = it.aiState.copy(
+                        isLoading = true,
+                        showPreviewDialog = false
+                    )
+                ) 
+            }
+            
+            try {
+                // Stelle sicher dass Notiz gespeichert ist
+                if (note.id == 0L && state.isNewNote) {
+                    val newId = noteRepository.createNote(
+                        note.copy(
+                            title = state.title.ifBlank { null },
+                            body = state.body,
+                            updatedAt = LocalDateTime.now()
+                        )
+                    )
+                    note = noteRepository.getNoteByIdOnce(newId) ?: return@launch
+                    _uiState.update { it.copy(isNewNote = false, note = note) }
+                }
+                
+                // Generiere Suggestions
+                val result = generateSuggestionsUseCase.execute(
+                    note = note.copy(
+                        title = state.title.ifBlank { null },
+                        body = state.body
+                    ),
+                    currentMood = state.currentMood,
+                    openTaskCount = state.pointCount
+                )
+                
+                when (result) {
+                    is GenerateSuggestionsResult.Success -> {
+                        // Lade alle Suggestions neu (inkl. neue)
+                        loadExistingSuggestions(note.id)
+                        
+                        _uiState.update { 
+                            it.copy(
+                                aiState = it.aiState.copy(
+                                    isLoading = false,
+                                    errorMessage = null
+                                )
+                            ) 
+                        }
+                    }
+                    is GenerateSuggestionsResult.Error -> {
+                        _uiState.update { 
+                            it.copy(
+                                aiState = it.aiState.copy(
+                                    isLoading = false,
+                                    errorMessage = result.message
+                                )
+                            ) 
+                        }
+                    }
+                    is GenerateSuggestionsResult.InsufficientContent -> {
+                        _uiState.update { 
+                            it.copy(
+                                aiState = it.aiState.copy(
+                                    isLoading = false,
+                                    errorMessage = "Notiz hat zu wenig Inhalt"
+                                )
+                            ) 
+                        }
+                    }
+                    is GenerateSuggestionsResult.ApiNotAvailable -> {
+                        _uiState.update { 
+                            it.copy(
+                                aiState = it.aiState.copy(
+                                    isLoading = false,
+                                    errorMessage = "API nicht verfuegbar. Bitte API Key pruefen."
+                                )
+                            ) 
+                        }
+                    }
+                    is GenerateSuggestionsResult.RateLimited -> {
+                        _uiState.update { 
+                            it.copy(
+                                aiState = it.aiState.copy(
+                                    isLoading = false,
+                                    errorMessage = "Tageslimit erreicht. Versuche es morgen erneut."
+                                )
+                            ) 
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(
+                        aiState = it.aiState.copy(
+                            isLoading = false,
+                            errorMessage = "Fehler: ${e.message}"
+                        )
+                    ) 
+                }
+            }
+        }
+    }
+    
+    /**
+     * Akzeptiert eine Suggestion.
+     */
+    fun acceptSuggestion(suggestion: Suggestion) {
+        viewModelScope.launch {
+            try {
+                updateLearningWeightsUseCase.acceptSuggestion(suggestion.id)
+                
+                // Update lokale Liste
+                _uiState.update { state ->
+                    state.copy(
+                        aiState = state.aiState.copy(
+                            suggestions = state.aiState.suggestions.map { 
+                                if (it.id == suggestion.id) it.accept() else it 
+                            }
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Fehler: ${e.message}") }
+            }
+        }
+    }
+    
+    /**
+     * Zeigt den Reject-Dialog fuer eine Suggestion.
+     */
+    fun showRejectDialog(suggestion: Suggestion) {
+        _uiState.update { 
+            it.copy(
+                aiState = it.aiState.copy(
+                    showRejectDialog = true,
+                    suggestionToReject = suggestion
+                )
+            ) 
+        }
+    }
+    
+    /**
+     * Schliesst den Reject-Dialog.
+     */
+    fun dismissRejectDialog() {
+        _uiState.update { 
+            it.copy(
+                aiState = it.aiState.copy(
+                    showRejectDialog = false,
+                    suggestionToReject = null
+                )
+            ) 
+        }
+    }
+    
+    /**
+     * Lehnt eine Suggestion mit optionalem Grund ab.
+     */
+    fun rejectSuggestion(reasonCode: RejectReasonCode?) {
+        val suggestion = _uiState.value.aiState.suggestionToReject ?: return
+        
+        viewModelScope.launch {
+            try {
+                updateLearningWeightsUseCase.rejectSuggestion(suggestion.id, reasonCode)
+                
+                // Update lokale Liste
+                _uiState.update { state ->
+                    state.copy(
+                        aiState = state.aiState.copy(
+                            suggestions = state.aiState.suggestions.map { 
+                                if (it.id == suggestion.id) it.reject(reasonCode) else it 
+                            },
+                            showRejectDialog = false,
+                            suggestionToReject = null
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(
+                        aiState = it.aiState.copy(
+                            showRejectDialog = false,
+                            suggestionToReject = null
+                        ),
+                        errorMessage = "Fehler: ${e.message}"
+                    ) 
+                }
+            }
+        }
+    }
+    
+    /**
+     * Kopiert den Prompt-Text einer Suggestion.
+     * Gibt den Text zurueck (Clipboard wird in UI gehandelt).
+     */
+    fun getPromptTextForCopy(suggestion: Suggestion): String {
+        return suggestion.promptText
+    }
+    
+    /**
+     * Loescht AI Error Message.
+     */
+    fun clearAIError() {
+        _uiState.update { 
+            it.copy(aiState = it.aiState.copy(errorMessage = null)) 
+        }
+    }
+    
+    /**
+     * Löscht alle AI Suggestions für die aktuelle Notiz.
+     * Entfernt sie aus der UI und aus der Datenbank.
+     */
+    fun clearAllSuggestions() {
+        val note = _uiState.value.note ?: return
+        
+        viewModelScope.launch {
+            try {
+                // Aus Datenbank löschen wenn Note gespeichert ist
+                if (note.id != 0L) {
+                    database.suggestionDao().deleteAllForNote(note.id)
+                }
+                
+                // UI State zurücksetzen
+                _uiState.update { state ->
+                    state.copy(
+                        aiState = state.aiState.copy(
+                            suggestions = emptyList(),
+                            currentDigest = null,
+                            currentMappings = emptyList()
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(errorMessage = "Fehler beim Löschen: ${e.message}") 
+                }
+            }
+        }
+    }
+    
+    /**
+     * Löscht eine einzelne AI Suggestion.
+     */
+    fun deleteSuggestion(suggestion: Suggestion) {
+        viewModelScope.launch {
+            try {
+                // Aus Datenbank löschen
+                database.suggestionDao().deleteById(suggestion.id)
+                
+                // Aus UI State entfernen
+                _uiState.update { state ->
+                    state.copy(
+                        aiState = state.aiState.copy(
+                            suggestions = state.aiState.suggestions.filter { it.id != suggestion.id }
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { 
+                    it.copy(errorMessage = "Fehler beim Löschen: ${e.message}") 
+                }
+            }
+        }
+    }
+
     // MARK: - Add Point Actions
 
     /**
-     * Öffnet das Add-Point Sheet.
+     * Oeffnet das Add-Point Sheet.
      */
     fun openAddPointSheet() {
         _uiState.update { it.copy(showAddPointSheet = true) }
     }
 
     /**
-     * Schließt das Add-Point Sheet.
+     * Schliesst das Add-Point Sheet.
      */
     fun closeAddPointSheet() {
         _uiState.update { it.copy(showAddPointSheet = false) }
     }
 
     /**
-     * Fügt einen Punkt am Ende des Bodys hinzu und speichert.
+     * Fuegt einen Punkt am Ende des Bodys hinzu und speichert.
      */
     fun addPoint(pointText: String) {
         val state = _uiState.value
@@ -397,7 +880,7 @@ class NoteDetailViewModel(
                     _uiState.update { it.copy(note = updated) }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Fehler beim Hinzufügen: ${e.message}") }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Hinzufuegen: ${e.message}") }
             }
         }
     }
@@ -405,21 +888,21 @@ class NoteDetailViewModel(
     // MARK: - Mood Actions
 
     /**
-     * Öffnet den Mood-Dialog.
+     * Oeffnet den Mood-Dialog.
      */
     fun openMoodDialog() {
         _uiState.update { it.copy(showMoodDialog = true) }
     }
 
     /**
-     * Schließt den Mood-Dialog.
+     * Schliesst den Mood-Dialog.
      */
     fun closeMoodDialog() {
         _uiState.update { it.copy(showMoodDialog = false) }
     }
 
     /**
-     * Ändert den Mood der Notiz.
+     * Aendert den Mood der Notiz.
      */
     fun changeMood(mood: Mood) {
         val currentNote = _uiState.value.note ?: return
@@ -439,7 +922,7 @@ class NoteDetailViewModel(
                     )
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Fehler beim Ändern des Moods: ${e.message}") }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Aendern des Moods: ${e.message}") }
             }
         }
     }
@@ -465,7 +948,7 @@ class NoteDetailViewModel(
 
                 _uiState.update { it.copy(note = updated) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Fehler beim Ändern des Favoriten: ${e.message}") }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Aendern des Favoriten: ${e.message}") }
             }
         }
     }
@@ -596,14 +1079,14 @@ class NoteDetailViewModel(
     // MARK: - Reminder (T-017)
 
     /**
-     * Öffnet den Reminder-Dialog.
+     * Oeffnet den Reminder-Dialog.
      */
     fun openReminderDialog() {
         _uiState.update { it.copy(showReminderDialog = true) }
     }
 
     /**
-     * Schließt den Reminder-Dialog.
+     * Schliesst den Reminder-Dialog.
      */
     fun closeReminderDialog() {
         _uiState.update { it.copy(showReminderDialog = false) }
@@ -656,7 +1139,7 @@ class NoteDetailViewModel(
     }
 
     /**
-     * Löscht den Reminder (setzt reminderAt = null).
+     * Loescht den Reminder (setzt reminderAt = null).
      */
     fun deleteReminder() {
         val note = _uiState.value.note ?: return
@@ -677,7 +1160,7 @@ class NoteDetailViewModel(
 
                 _uiState.update { it.copy(note = updated, showReminderDialog = false) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = "Fehler beim Löschen des Reminders: ${e.message}") }
+                _uiState.update { it.copy(errorMessage = "Fehler beim Loeschen des Reminders: ${e.message}") }
             }
         }
     }
@@ -685,17 +1168,30 @@ class NoteDetailViewModel(
     // MARK: - Navigation
 
     /**
-     * Speichert vor dem Zurücknavigieren.
+     * Speichert vor dem Zuruecknavigieren.
+     * Markiert offene Suggestions als ignoriert.
      */
     fun onBackNavigation() {
         autoSaveJob?.cancel()
         saveNote()
+        
+        // Markiere offene Suggestions als ignoriert
+        val note = _uiState.value.note
+        if (note != null && note.id != 0L) {
+            viewModelScope.launch {
+                try {
+                    updateLearningWeightsUseCase.ignoreAllForNote(note.id)
+                } catch (e: Exception) {
+                    // Ignorieren
+                }
+            }
+        }
     }
 
     // MARK: - Error Handling
 
     /**
-     * Löscht die Fehlermeldung.
+     * Loescht die Fehlermeldung.
      */
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
@@ -705,14 +1201,6 @@ class NoteDetailViewModel(
     
     /**
      * Extrahiert Titel und Body intelligent.
-     *
-     * Regeln:
-     * 1. Wenn Titel gesetzt und Body mit Titel beginnt -> erste Zeile vom Body entfernen
-     * 2. Wenn kein Titel gesetzt -> erste Zeile als Titel, Rest als Body
-     * 3. Sonst -> Titel und Body wie gespeichert
-     *
-     * @param note Die zu verarbeitende Notiz
-     * @return Pair<Titel, Body>
      */
     private fun extractTitleAndBody(note: Note): Pair<String, String> {
         val originalTitle = note.title
@@ -723,11 +1211,9 @@ class NoteDetailViewModel(
             val bodyLines = originalBody.lines()
             val firstLine = bodyLines.firstOrNull()?.trim() ?: ""
             
-            // Pruefen ob erste Zeile des Body dem Titel entspricht
             if (firstLine == originalTitle.trim() || 
                 firstLine.startsWith(originalTitle.trim()) ||
                 originalTitle.trim().startsWith(firstLine)) {
-                // Erste Zeile entfernen (ist Duplikat des Titels)
                 val cleanBody = bodyLines.drop(1).joinToString("\n").trimStart()
                 return Pair(originalTitle, cleanBody)
             }
@@ -738,15 +1224,14 @@ class NoteDetailViewModel(
             val bodyLines = originalBody.lines()
             val firstLine = bodyLines.firstOrNull()?.trim() ?: ""
             
-            // Nur wenn erste Zeile kein Bullet-Point ist
             if (firstLine.isNotBlank() && !firstLine.startsWith("•")) {
-                val extractedTitle = firstLine.take(100) // Max 100 Zeichen
+                val extractedTitle = firstLine.take(100)
                 val restBody = bodyLines.drop(1).joinToString("\n").trimStart()
                 return Pair(extractedTitle, restBody)
             }
         }
         
-        // Fall 3: Standard - wie gespeichert
+        // Fall 3: Standard
         return Pair(originalTitle ?: "", originalBody)
     }
 
@@ -754,24 +1239,26 @@ class NoteDetailViewModel(
 
     companion object {
         /**
-         * Debounce-Verzögerung für Auto-Save in Millisekunden.
+         * Debounce-Verzoegerung fuer Auto-Save in Millisekunden.
          */
         const val DEBOUNCE_DELAY_MS = 500L
 
         /**
-         * Factory für ViewModel-Erstellung.
+         * Factory fuer ViewModel-Erstellung.
          */
         fun provideFactory(
             noteRepository: NoteRepository,
             tagRepository: TagRepository,
-            userPreferencesDataStore: UserPreferencesDataStore
+            userPreferencesDataStore: UserPreferencesDataStore,
+            context: Context
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 NoteDetailViewModel(
                     noteRepository = noteRepository,
                     tagRepository = tagRepository,
                     userPreferencesDataStore = userPreferencesDataStore,
-                    savedStateHandle = createSavedStateHandle()
+                    savedStateHandle = createSavedStateHandle(),
+                    context = context
                 )
             }
         }

@@ -3,9 +3,9 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
- * Updated: 20.01.26 - T-019 Animierte MoodSelector
+ * Updated: 21.01.26 - Umlaute korrigiert
  *
- * Beschreibung: Dialog zum Aendern des aktuellen Moods.
+ * Beschreibung: Dialog zum Ändern des aktuellen Moods.
  * Features:
  * - Glass Design
  * - Scale + Bounce Animation bei Auswahl
@@ -69,10 +69,10 @@ private const val ANIMATION_DURATION_STANDARD = 300
 
 // MARK: - MoodChangeDialog
 /**
- * Dialog zum Aendern des aktuellen Moods mit Animationen.
+ * Dialog zum Ändern des aktuellen Moods mit Animationen.
  *
- * @param currentMood Der aktuell ausgewaehlte Mood
- * @param onMoodSelected Callback wenn ein Mood ausgewaehlt wird
+ * @param currentMood Der aktuell ausgewählte Mood
+ * @param onMoodSelected Callback wenn ein Mood ausgewählt wird
  * @param onDismiss Callback wenn der Dialog geschlossen wird
  */
 @Composable
@@ -112,7 +112,7 @@ fun MoodChangeDialog(
                 ) {
                     // Title
                     Text(
-                        text = "Wie fuehlst du dich?",
+                        text = "Wie fühlst du dich?",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold
                         ),
@@ -120,7 +120,7 @@ fun MoodChangeDialog(
                     )
                     
                     Text(
-                        text = "Waehle deinen aktuellen Mood",
+                        text = "Wähle deinen aktuellen Mood",
                         style = MaterialTheme.typography.bodyMedium,
                         color = glassTheme.textSecondary,
                         modifier = Modifier.padding(top = 4.dp)

@@ -3,15 +3,14 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
- * Updated: 20.01.26 - Ultra Thin Glass Design
+ * Updated: 21.01.26 - Neues MoodWidget mit integrierter Auswahl
  *
  * Beschreibung: Home-Screen von PromptNote mit Glass Design.
- * Zeigt aktuellen Mood, letzte Notizen und Quick-Actions.
+ * Zeigt aktuellen Mood (mit Widget), letzte Notizen und Quick-Actions.
  */
 
 package de.codequadrat.promptnote.ui.screens.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,8 +31,7 @@ import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.domain.model.Note
 import de.codequadrat.promptnote.ui.components.AppBackground
 import de.codequadrat.promptnote.ui.screens.home.components.EmptyState
-import de.codequadrat.promptnote.ui.screens.home.components.MoodChangeDialog
-import de.codequadrat.promptnote.ui.screens.home.components.MoodHeader
+import de.codequadrat.promptnote.ui.screens.home.components.MoodWidget
 import de.codequadrat.promptnote.ui.screens.home.components.RecentNotesList
 import de.codequadrat.promptnote.ui.theme.GlassPrimary
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
@@ -60,9 +57,7 @@ fun HomeScreen(
     
     HomeContent(
         uiState = uiState,
-        onMoodChangeClick = viewModel::openMoodDialog,
         onMoodSelected = viewModel::changeMood,
-        onMoodDialogDismiss = viewModel::closeMoodDialog,
         onNoteClick = onNoteClick,
         onFavoriteClick = viewModel::toggleFavorite,
         onCreateNoteClick = onCreateNoteClick,
@@ -77,23 +72,12 @@ fun HomeScreen(
 @Composable
 private fun HomeContent(
     uiState: HomeUiState,
-    onMoodChangeClick: () -> Unit,
     onMoodSelected: (Mood) -> Unit,
-    onMoodDialogDismiss: () -> Unit,
     onNoteClick: (Long) -> Unit,
     onFavoriteClick: (Long) -> Unit,
     onCreateNoteClick: () -> Unit,
     onSeeAllNotesClick: () -> Unit
 ) {
-    // Mood Change Dialog
-    if (uiState.showMoodDialog) {
-        MoodChangeDialog(
-            currentMood = uiState.currentMood,
-            onMoodSelected = onMoodSelected,
-            onDismiss = onMoodDialogDismiss
-        )
-    }
-    
     // App Background mit automatischem Light/Dark Mode
     AppBackground {
         // Loading State
@@ -118,11 +102,11 @@ private fun HomeContent(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
             
-            // Mood Header
-            MoodHeader(
+            // MARK: - Mood Widget (NEU - mit integrierter Auswahl)
+            MoodWidget(
                 greeting = uiState.greeting,
                 currentMood = uiState.currentMood,
-                onMoodChangeClick = onMoodChangeClick
+                onMoodSelected = onMoodSelected
             )
             
             Spacer(modifier = Modifier.height(32.dp))
@@ -141,7 +125,7 @@ private fun HomeContent(
                 )
             }
             
-            // Bottom padding fuer FAB
+            // Bottom padding für FAB
             Spacer(modifier = Modifier.height(80.dp))
         }
     }
@@ -168,15 +152,13 @@ private fun HomeScreenPreview() {
                     ),
                     Note(
                         id = 2,
-                        body = "Neue Idee fuer das Projekt",
+                        body = "Neue Idee für das Projekt",
                         mood = Mood.CREATIVE,
                         updatedAt = LocalDateTime.now().minusHours(2)
                     )
                 )
             ),
-            onMoodChangeClick = {},
             onMoodSelected = {},
-            onMoodDialogDismiss = {},
             onNoteClick = {},
             onFavoriteClick = {},
             onCreateNoteClick = {},
@@ -204,9 +186,7 @@ private fun HomeScreenDarkPreview() {
                     )
                 )
             ),
-            onMoodChangeClick = {},
             onMoodSelected = {},
-            onMoodDialogDismiss = {},
             onNoteClick = {},
             onFavoriteClick = {},
             onCreateNoteClick = {},

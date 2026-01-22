@@ -180,12 +180,15 @@ fun QuickCaptureScreen(
         }
     }
     
-    // Voice Button State
+    // Speech Recognition Available Check
+    val isSpeechAvailable = remember { speechRecognizerHelper.isAvailable() }
+    
+    // Voice Button State - Permission sollte nicht UNAVAILABLE setzen
     val voiceButtonState = when {
-        !hasAudioPermission -> VoiceRecordingState.UNAVAILABLE
+        !isSpeechAvailable -> VoiceRecordingState.UNAVAILABLE
         speechState is SpeechRecognitionState.Listening -> VoiceRecordingState.RECORDING
         speechState is SpeechRecognitionState.Processing -> VoiceRecordingState.PROCESSING
-        else -> VoiceRecordingState.IDLE
+        else -> VoiceRecordingState.IDLE  // IDLE auch ohne Permission - klick fragt dann
     }
     
     Scaffold(

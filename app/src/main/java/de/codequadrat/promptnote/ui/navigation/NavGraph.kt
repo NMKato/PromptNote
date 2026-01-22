@@ -5,6 +5,7 @@
  * Created by Nikolas Kato on 19.01.26
  * Updated: 20.01.26 - Screen Transitions mit AnimationTokens (T-019)
  * Updated: 21.01.26 - Settings Screen + NotesFromHome Route (Bug-Fix)
+ * Updated: 21.01.26 - AI Suggestions Support
  *
  * Beschreibung: Navigation Graph mit animierten Screen-Transitions.
  * Fade + Slide kombiniert fuer professionelles Gefuehl.
@@ -452,9 +453,10 @@ fun NavGraph(
         ) {
             val viewModel: NoteDetailViewModel = viewModel(
                 factory = NoteDetailViewModel.provideFactory(
-                    noteRepository,
-                    tagRepository,
-                    userPreferencesDataStore
+                    noteRepository = noteRepository,
+                    tagRepository = tagRepository,
+                    userPreferencesDataStore = userPreferencesDataStore,
+                    context = context.applicationContext
                 )
             )
 
