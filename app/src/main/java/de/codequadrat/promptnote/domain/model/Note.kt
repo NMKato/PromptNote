@@ -42,7 +42,10 @@ data class Note(
     val isFavorite: Boolean = false,
     val createdAt: LocalDateTime = LocalDateTime.now(),
     val updatedAt: LocalDateTime = LocalDateTime.now(),
-    val reminderAt: LocalDateTime? = null
+    val reminderAt: LocalDateTime? = null,
+
+    val isCompleted: Boolean = false,
+    val completedAt: LocalDateTime? = null
 ) {
     
     // MARK: - Computed Properties

@@ -47,6 +47,8 @@ import de.codequadrat.promptnote.data.local.database.PromptNoteDatabase
 import de.codequadrat.promptnote.data.local.datastore.UserPreferencesDataStore
 import de.codequadrat.promptnote.data.repository.NoteRepositoryImpl
 import de.codequadrat.promptnote.data.repository.TagRepositoryImpl
+import de.codequadrat.promptnote.ui.screens.completed.components.CompletedNotesScreen
+import de.codequadrat.promptnote.ui.screens.completed.components.CompletedNotesViewModel
 import de.codequadrat.promptnote.ui.screens.home.HomeScreen
 import de.codequadrat.promptnote.ui.screens.home.HomeViewModel
 import de.codequadrat.promptnote.ui.screens.notedetail.NoteDetailScreen
@@ -484,6 +486,26 @@ fun NavGraph(
             PlaceholderScreen(
                 title = "Tag #$tagId",
                 subtitle = "Notizen mit diesem Tag"
+            )
+        }
+
+        composable(
+            route = Screen.CompletedNotes.route,
+            enterTransition = { enterSlideFromRight() },
+            exitTransition = { exitSlideToLeft() },
+            popEnterTransition = { enterSlideFromLeft() },
+            popExitTransition = { exitSlideToRight() }
+        ) {
+            val viewModel: CompletedNotesViewModel = viewModel(
+                factory = CompletedNotesViewModel.provideFactory(noteRepository)
+            )
+
+            CompletedNotesScreen(
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onNoteClick = { noteId ->
+                    navController.navigate(Screen.NoteDetail.createRoute(noteId))
+                }
             )
         }
     }

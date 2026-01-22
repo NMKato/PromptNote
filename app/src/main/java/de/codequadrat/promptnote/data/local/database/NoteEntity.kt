@@ -44,7 +44,10 @@ data class NoteEntity(
     
     val updatedAt: Long = System.currentTimeMillis(),
     
-    val reminderAt: Long? = null
+    val reminderAt: Long? = null,
+
+    val isCompleted: Boolean = false,
+    val completedAt: Long? = null
 )
 
 // MARK: - Extension Functions

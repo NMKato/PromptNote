@@ -44,56 +44,56 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         LearningWeightsEntity::class,
         SuggestionRequestEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class PromptNoteDatabase : RoomDatabase() {
-    
+
     // =========================================================================
     // MARK: - DAOs
     // =========================================================================
-    
+
     /**
      * DAO fuer Notizen-Operationen.
      */
     abstract fun noteDao(): NoteDao
-    
+
     /**
      * DAO fuer Tag-Operationen.
      */
     abstract fun tagDao(): TagDao
-    
+
     /**
      * DAO fuer Suggestion-Operationen.
      */
     abstract fun suggestionDao(): SuggestionDao
-    
+
     /**
      * DAO fuer PII-Map-Operationen (lokal only).
      */
     abstract fun piiMapDao(): PIIMapDao
-    
+
     /**
      * DAO fuer Learning Weights.
      */
     abstract fun learningWeightsDao(): LearningWeightsDao
-    
+
     /**
      * DAO fuer Suggestion Request Tracking.
      */
     abstract fun suggestionRequestDao(): SuggestionRequestDao
-    
+
     // =========================================================================
     // MARK: - Companion Object (Singleton)
     // =========================================================================
-    
+
     companion object {
         private const val DATABASE_NAME = "promptnote_database"
-        
+
         @Volatile
         private var INSTANCE: PromptNoteDatabase? = null
-        
+
         /**
          * Gibt die Database-Instanz zurueck (Singleton).
          *
@@ -107,14 +107,14 @@ abstract class PromptNoteDatabase : RoomDatabase() {
                     PromptNoteDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
-                
+
                 INSTANCE = instance
                 instance
             }
         }
-        
+
         /**
          * Schliesst die Database-Verbindung.
          * Sollte nur beim App-Shutdown aufgerufen werden.
@@ -123,18 +123,18 @@ abstract class PromptNoteDatabase : RoomDatabase() {
             INSTANCE?.close()
             INSTANCE = null
         }
-        
+
         // =====================================================================
         // MARK: - Migrations
         // =====================================================================
-        
+
         /**
          * Migration von Version 1 zu Version 2.
          * Fuegt AI Suggestions Support hinzu.
          */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                
+
                 // MARK: - Create suggestions table
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS suggestions (
@@ -158,12 +158,12 @@ abstract class PromptNoteDatabase : RoomDatabase() {
                         FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
                     )
                 """.trimIndent())
-                
+
                 // Indices fuer suggestions
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_suggestions_note_id ON suggestions(note_id)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_suggestions_status ON suggestions(status)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_suggestions_created_at ON suggestions(created_at)")
-                
+
                 // MARK: - Create pii_map table
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS pii_map (
@@ -176,11 +176,11 @@ abstract class PromptNoteDatabase : RoomDatabase() {
                         FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
                     )
                 """.trimIndent())
-                
+
                 // Indices fuer pii_map
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_pii_map_note_id ON pii_map(note_id)")
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_pii_map_note_id_placeholder ON pii_map(note_id, placeholder)")
-                
+
                 // MARK: - Create learning_weights table
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS learning_weights (
@@ -194,10 +194,10 @@ abstract class PromptNoteDatabase : RoomDatabase() {
                         updated_at INTEGER NOT NULL
                     )
                 """.trimIndent())
-                
+
                 // Index fuer learning_weights
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_learning_weights_mood_type ON learning_weights(mood, type)")
-                
+
                 // MARK: - Create suggestion_requests table
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS suggestion_requests (
@@ -213,11 +213,20 @@ abstract class PromptNoteDatabase : RoomDatabase() {
                         FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE
                     )
                 """.trimIndent())
-                
+
                 // Indices fuer suggestion_requests
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_suggestion_requests_note_id ON suggestion_requests(note_id)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_suggestion_requests_status ON suggestion_requests(status)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_suggestion_requests_created_at ON suggestion_requests(created_at)")
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE notes ADD COLUMN isCompleted INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE notes ADD COLUMN completedAt INTEGER")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notes_isCompleted ON notes(isCompleted)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notes_completedAt ON notes(completedAt)")
             }
         }
     }
