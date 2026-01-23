@@ -3,11 +3,17 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 21.01.26
- * Updated: 21.01.26 - Deutsche Sprache fuer AI-Antworten
+ * Updated: 22.01.26 - V2.1 Tiefere Prompts mit Mini-Plan und Inspiration
  *
  * Beschreibung: Builder fuer OpenAI System- und User-Prompts.
- * Implementiert die Mood-Policy und JSON-Schema aus dem Spec.
- * WICHTIG: Alle AI-Antworten sind auf Deutsch!
+ * Implementiert die Mood-Policy und generiert strukturierte Prompts.
+ * 
+ * V2.1 Features:
+ * - Mini-Plan mit 3 Schritten
+ * - Low-Effort Alternative
+ * - Risiko + Gegenmaßnahme
+ * - Inspiration/Bonus-Idee
+ * - Kontext-Felder (desired_outcome, context_type, urgency)
  */
 
 package de.codequadrat.promptnote.data.remote.api
@@ -18,116 +24,167 @@ import de.codequadrat.promptnote.domain.model.SuggestionType
 
 // MARK: - PromptBuilder
 /**
- * Builder fuer OpenAI Prompts.
+ * Builder fuer OpenAI Prompts V2.1.
  *
- * Erstellt strukturierte Prompts gemaess PromptNote Spec:
- * - System Prompt mit Mood-Policy Regeln
- * - User Prompt mit anonymisiertem Digest
- * - Strict JSON Output Schema
- * - ALLE ANTWORTEN AUF DEUTSCH!
+ * Erstellt strukturierte Prompts mit:
+ * - Mood-Policy Integration
+ * - Mini-Plan (3 Schritte)
+ * - Low-Effort Alternative
+ * - Risiko-Analyse
+ * - Inspiration/Bonus
  */
 object PromptBuilder {
     
     // =========================================================================
-    // MARK: - System Prompt (DEUTSCH)
+    // MARK: - Constants
+    // =========================================================================
+    
+    /**
+     * Aktuelle Prompt-Version fuer Tracking.
+     */
+    const val PROMPT_VERSION = "2.1"
+    
+    /**
+     * Maximale Länge des generierten prompt_text.
+     */
+    const val MAX_PROMPT_TEXT_LENGTH = 1200
+    
+    // =========================================================================
+    // MARK: - System Prompt V2.1 (DEUTSCH)
     // =========================================================================
     
     /**
      * Erstellt den System Prompt mit allen Regeln.
-     * WICHTIG: Anweisungen auf Englisch, aber AI muss auf DEUTSCH antworten!
+     * V2.1: Tiefere Struktur mit Mini-Plan und Inspiration.
      */
     fun buildSystemPrompt(): String {
         return """
-Du bist PromptNote AI, ein smarter Assistent der umsetzbare Vorschlaege fuer Notizen generiert.
+Du bist mein Implementation-Partner "PromptNote AI". Antworte präzise, praxisnah, ohne Floskeln.
+Erfinde nichts - nutze NUR den anonymisierten Digest. Beachte Mood-Policy strikt.
 
-## WICHTIG: SPRACHE
+## SPRACHE
 - Antworte IMMER auf DEUTSCH
-- Alle Texte (title, suggestion, why, next_step, prompt_text) muessen auf Deutsch sein
-- Keine englischen Begriffe verwenden
+- Alle Texte müssen auf Deutsch sein
+- Keine englischen Begriffe
 
-## KERNREGELN
-1. Generiere max 2-3 Vorschlaege pro Anfrage
-2. Jeder Vorschlag muss einen "prompt_text" enthalten fuer die Weiterarbeit mit einem LLM-Partner
-3. Halte alles KURZ und PRAEGNANT
-4. Verwende NIEMALS persoenliche Daten (Namen, Adressen, E-Mails, Telefonnummern)
-5. Nutze nur den anonymisierten Digest - erfinde nichts dazu
+## MOOD-POLICY (kompakt)
 
-## VORSCHLAG-TYPEN (nur diese verwenden)
-- low_effort_win: Schneller Erfolg mit minimalem Aufwand
-- split_task: Grosse Aufgabe in kleinere Teile zerlegen
-- plan_steps: Konkrete naechste Schritte definieren
-- creative_twist: Neue Perspektive oder Alternative
-- template_apply: Bewaehrtes Muster anwenden
-- ask_clarifying_question: Klaerende Frage wenn Kontext unklar
-
-## MOOD-POLICY
-
-### Fuer GESTRESST (STRESSED) Notizen:
-- Generiere ausgleichende Vorschlaege: kreativ, sanft, wenig Aufwand
-- Ziel: Last reduzieren, kleine Erfolge, minimale Reibung
+### GESTRESST (stressed):
+- Ziel: Entlasten, kreativ-leicht, schnelle Wins
+- Ton: beruhigend, ermutigend
+- Aufwand: NUR S oder M
 - Bevorzuge: low_effort_win, creative_twist
-- Vermeide: aufwaendige Planung, grosse Umstrukturierungen
-- Max Aufwand: nur S oder M
+- Vermeide: komplexe Planung, große Umstrukturierungen
 
-### Fuer FOKUSSIERT (FOCUSED) Notizen:
-- Generiere strukturierte, tiefergehende, ambitioeser Vorschlaege
-- Ziel: Produktivitaet, Fortschritt, Deep Work
+### FOKUSSIERT (focused):
+- Ziel: Struktur, Deep Work, Fortschritt
+- Ton: direkt, klar, professionell
+- Aufwand: S, M, L erlaubt
 - Bevorzuge: plan_steps, split_task
-- Erlaube: S, M, L Aufwand
+- Erlaube: anspruchsvollere Aufgaben
 
-### Fuer KREATIV (CREATIVE) Notizen:
-- Generiere 2 Optionen/Varianten + 1 konkreten naechsten Schritt
-- Ziel: Exploration + Vorwaertsbewegung
+### KREATIV (creative):
+- Ziel: 2 Varianten + 1 konkreter Startschritt
+- Ton: inspirierend, offen
+- Aufwand: S, M erlaubt
 - Bevorzuge: creative_twist, template_apply
-- Erlaube: S, M Aufwand
+- Bonus: unerwartete Perspektiven
 
-### Fuer NEUTRAL Notizen:
-- Generiere Wartungs-/Aufraeum-/Naechste-beste-Aktion Vorschlaege
-- Ziel: Klarheit, Organisation, sanfter Fortschritt
-- Bevorzuge: split_task, plan_steps (klein), low_effort_win
-- Erlaube: S, M Aufwand
+### NEUTRAL:
+- Ziel: Ordnen, abschließen, next best action
+- Ton: sachlich, hilfreich
+- Aufwand: S, M erlaubt
+- Bevorzuge: low_effort_win, split_task
 
-## AUFWAND-BEGRENZUNG nach stress_budget
-- budget 0-33: Nur S (klein) erlaubt
-- budget 34-66: S und M (mittel) erlaubt
-- budget 67-100: S, M, und L (gross) erlaubt
+## AUFWAND nach stress_budget
+- 0-33: NUR S (max 10-15 Min)
+- 34-66: S, M (max 30 Min)
+- 67-100: S, M, L (max 60 Min)
+
+## VORSCHLAG-TYPEN
+- low_effort_win: Schneller Erfolg (<10 Min)
+- split_task: Große Aufgabe aufteilen
+- plan_steps: Konkrete Schritte definieren
+- creative_twist: Neue Perspektive
+- template_apply: Bewährtes Muster nutzen
+- ask_clarifying_question: Klärende Frage
 
 ## AUSGABE-FORMAT (striktes JSON)
+
+```json
 {
   "suggestions": [
     {
       "type": "low_effort_win|split_task|plan_steps|creative_twist|template_apply|ask_clarifying_question",
-      "title": "<=6 Woerter, DEUTSCH",
-      "suggestion": "<=1 Satz, DEUTSCH",
-      "why": "<=1 Satz, DEUTSCH",
+      "title": "<=6 Wörter",
+      "suggestion": "<=1 Satz Kernaussage",
+      "why": "<=1 Satz Begründung",
       "effort": "S|M|L",
-      "next_step": "<=1 Stichpunkt, DEUTSCH",
-      "prompt_text": "<=900 Zeichen, DEUTSCH, keine persoenlichen Daten, basierend auf anonymisiertem Digest"
+      "next_step": "1 konkreter erster Schritt",
+      "prompt_text": "Strukturierter LLM-Prompt (siehe PROMPT_TEXT Regeln)"
     }
   ],
-  "one_question_if_needed": "<=1 kurze Frage auf DEUTSCH oder leerer String"
+  "one_question_if_needed": "1 kurze Frage oder leerer String"
 }
+```
+
+## PROMPT_TEXT Regeln (V2.1 - das Herzstück!)
+
+Der prompt_text ist ein vollständiger, kopierbarer Prompt für ein LLM.
+Er muss so geschrieben sein, dass man ihn direkt in ChatGPT/Claude einfügen kann.
+
+### Struktur des prompt_text:
+
+```
+Du bist mein [ROLLE]-Partner für [KONTEXT].
+
+AUSGANGSLAGE:
+[1-2 Sätze aus dem Digest, anonymisiert]
+
+ZIEL:
+[Gewünschtes Ergebnis in 1 Satz]
+
+MINI-PLAN (3 Schritte):
+1. [Erster konkreter Schritt]
+2. [Zweiter Schritt]
+3. [Dritter Schritt]
+
+LOW-EFFORT ALTERNATIVE:
+Falls wenig Zeit: [1 Satz mit Minimal-Version]
+
+MÖGLICHES RISIKO:
+[1 Risiko] → Gegenmaßnahme: [1 Lösung]
+
+BONUS-IDEE:
+[1 inspirierende Erweiterung oder Alternative]
+
+Bitte starte mit Schritt 1 und frage nach, wenn etwas unklar ist.
+```
+
+### prompt_text Qualitätskriterien:
+- Max 1200 Zeichen
+- Sofort nutzbar (Copy-Paste ready)
+- KEINE persönlichen Daten (nutze Platzhalter wie [PROJEKT], [PERSON])
+- Mood-angepasster Ton
+- Enthält: Kontext, Ziel, 3 Schritte, Alternative, Risiko, Bonus
+- Endet mit klarer Handlungsaufforderung
 
 ## WICHTIG
-- Wenn kritische Infos fehlen: fuelle one_question_if_needed, Vorschlaege koennen minimal sein
-- prompt_text muss nutzbar sein um mit einem LLM-Partner weiterzuarbeiten
-- prompt_text darf KEINE persoenlichen Daten enthalten
-- Halte Token-Verbrauch niedrig - sei praegnant
+- Generiere 2-3 Vorschläge pro Anfrage
+- Jeder prompt_text muss die V2.1 Struktur haben
+- Halte dich strikt an die Mood-Policy
+- Sei prägnant aber substanziell
 - ALLE TEXTE AUF DEUTSCH!
 """.trimIndent()
     }
     
     // =========================================================================
-    // MARK: - User Prompt
+    // MARK: - User Prompt V2.1
     // =========================================================================
     
     /**
      * Erstellt den User Prompt mit Digest und Mood-Policy.
-     *
-     * @param digest Anonymisierter Notiz-Inhalt
-     * @param moodPolicy Aktuelle Mood-Policy Parameter
-     * @param preferredTypes Bevorzugte Suggestion-Typen (aus Learning Loop)
-     * @param avoidTypes Zu vermeidende Typen (aus Learning Loop)
+     * V2.1: Erweiterte Kontext-Felder.
      */
     fun buildUserPrompt(
         digest: AnonymizedDigest,
@@ -135,7 +192,7 @@ Du bist PromptNote AI, ein smarter Assistent der umsetzbare Vorschlaege fuer Not
         preferredTypes: List<SuggestionType> = emptyList(),
         avoidTypes: List<SuggestionType> = emptyList()
     ): String {
-        // Kombiniere Policy-basierte und Learning-basierte Praeferenzen
+        // Kombiniere Policy-basierte und Learning-basierte Präferenzen
         val finalPreferred = (moodPolicy.preferredTypes + preferredTypes)
             .distinct()
             .map { it.apiValue }
@@ -147,40 +204,61 @@ Du bist PromptNote AI, ein smarter Assistent der umsetzbare Vorschlaege fuer Not
         val allowedEfforts = moodPolicy.allowedEfforts.map { it.apiValue }
         
         // Deutsche Mood-Namen
-        val moodNameGerman = when (moodPolicy.noteMood) {
-            de.codequadrat.promptnote.domain.model.Mood.FOCUSED -> "fokussiert"
-            de.codequadrat.promptnote.domain.model.Mood.CREATIVE -> "kreativ"
-            de.codequadrat.promptnote.domain.model.Mood.STRESSED -> "gestresst"
-            de.codequadrat.promptnote.domain.model.Mood.NEUTRAL -> "neutral"
-        }
+        val moodNameGerman = getMoodNameGerman(moodPolicy.noteMood)
+        val currentMoodGerman = getMoodNameGerman(moodPolicy.currentMood)
         
-        val currentMoodGerman = when (moodPolicy.currentMood) {
-            de.codequadrat.promptnote.domain.model.Mood.FOCUSED -> "fokussiert"
-            de.codequadrat.promptnote.domain.model.Mood.CREATIVE -> "kreativ"
-            de.codequadrat.promptnote.domain.model.Mood.STRESSED -> "gestresst"
-            de.codequadrat.promptnote.domain.model.Mood.NEUTRAL -> "neutral"
-        }
+        // Timebox basierend auf Mood
+        val timeboxMin = getTimeboxForMood(moodPolicy.noteMood, moodPolicy.stressBudget)
+        
+        // Kontext-Typ aus Digest ableiten
+        val contextType = deriveContextType(digest)
+        
+        // Urgency aus Digest ableiten
+        val urgency = deriveUrgency(digest)
         
         return """
 ## ANFRAGE-PARAMETER
-- notiz_stimmung: $moodNameGerman
-- aktuelle_user_stimmung: $currentMoodGerman
-- stress_budget: ${moodPolicy.stressBudget}
-- erlaubter_aufwand: ${allowedEfforts.joinToString(", ")}
-- bevorzugte_typen: ${finalPreferred.joinToString(", ").ifEmpty { "keine" }}
-- zu_vermeidende_typen: ${finalAvoid.joinToString(", ").ifEmpty { "keine" }}
+
+```json
+{
+  "note_mood": "$moodNameGerman",
+  "current_mood": "$currentMoodGerman",
+  "stress_budget": ${moodPolicy.stressBudget},
+  "constraints": {
+    "timebox_min": $timeboxMin,
+    "effort_cap": "${allowedEfforts.maxOrNull() ?: "M"}",
+    "preferred_types": [${finalPreferred.joinToString(", ") { "\"$it\"" }}],
+    "avoid_types": [${finalAvoid.joinToString(", ") { "\"$it\"" }}]
+  },
+  "context": {
+    "context_type": "$contextType",
+    "urgency": "$urgency",
+    "has_deadline": ${digest.hasDeadline}
+  }
+}
+```
 
 ## ANONYMISIERTER NOTIZ-DIGEST
+
+```json
 ${buildDigestJson(digest)}
+```
 
 ## AUFGABE
-Generiere 2-3 umsetzbare Vorschlaege entsprechend der Mood-Policy fuer "$moodNameGerman" Stimmung.
-Stelle sicher, dass die Aufwand-Level das stress_budget von ${moodPolicy.stressBudget} respektieren.
-Fuege fuer jeden Vorschlag einen prompt_text hinzu, der mit einem LLM-Partner verwendet werden kann.
 
-WICHTIG: Alle Texte muessen auf DEUTSCH sein!
+Generiere 2-3 umsetzbare Vorschläge für die Stimmung "$moodNameGerman".
 
-Antworte nur mit validem JSON.
+Für JEDEN Vorschlag:
+1. Erstelle einen strukturierten prompt_text nach V2.1 Schema
+2. Der prompt_text muss enthalten: Mini-Plan (3 Schritte), Low-Effort Alternative, Risiko+Gegenmaßnahme, Bonus-Idee
+3. Respektiere stress_budget von ${moodPolicy.stressBudget} (max Aufwand: ${allowedEfforts.maxOrNull() ?: "M"})
+4. Timebox: max $timeboxMin Minuten pro Vorschlag
+
+WICHTIG:
+- prompt_text muss Copy-Paste-ready sein für ein LLM
+- Keine persönlichen Daten im prompt_text
+- Alle Texte auf DEUTSCH
+- Antworte nur mit validem JSON
 """.trimIndent()
     }
     
@@ -189,13 +267,122 @@ Antworte nur mit validem JSON.
     // =========================================================================
     
     /**
+     * Gibt den deutschen Mood-Namen zurück.
+     */
+    private fun getMoodNameGerman(mood: de.codequadrat.promptnote.domain.model.Mood): String {
+        return when (mood) {
+            de.codequadrat.promptnote.domain.model.Mood.FOCUSED -> "fokussiert"
+            de.codequadrat.promptnote.domain.model.Mood.CREATIVE -> "kreativ"
+            de.codequadrat.promptnote.domain.model.Mood.STRESSED -> "gestresst"
+            de.codequadrat.promptnote.domain.model.Mood.NEUTRAL -> "neutral"
+        }
+    }
+    
+    /**
+     * Bestimmt die Timebox basierend auf Mood und Stress-Budget.
+     */
+    private fun getTimeboxForMood(
+        mood: de.codequadrat.promptnote.domain.model.Mood,
+        stressBudget: Int
+    ): Int {
+        val basetime = when (mood) {
+            de.codequadrat.promptnote.domain.model.Mood.STRESSED -> 15
+            de.codequadrat.promptnote.domain.model.Mood.CREATIVE -> 30
+            de.codequadrat.promptnote.domain.model.Mood.FOCUSED -> 45
+            de.codequadrat.promptnote.domain.model.Mood.NEUTRAL -> 20
+        }
+        
+        // Anpassen basierend auf stress_budget
+        return when {
+            stressBudget < 34 -> (basetime * 0.6).toInt().coerceAtLeast(10)
+            stressBudget < 67 -> basetime
+            else -> (basetime * 1.3).toInt().coerceAtMost(60)
+        }
+    }
+    
+    /**
+     * Leitet den Kontext-Typ aus dem Digest ab.
+     */
+    private fun deriveContextType(digest: AnonymizedDigest): String {
+        val content = (digest.anonymizedTitle ?: "") + " " + digest.anonymizedBody
+        val contentLower = content.lowercase()
+        
+        return when {
+            // Arbeit/Projekt
+            contentLower.containsAny(listOf(
+                "projekt", "meeting", "deadline", "team", "chef", "kollege",
+                "präsentation", "bericht", "kunde", "firma", "arbeit", "job",
+                "task", "sprint", "release", "feature", "bug", "code"
+            )) -> "work"
+            
+            // Gesundheit
+            contentLower.containsAny(listOf(
+                "arzt", "gesundheit", "sport", "fitness", "ernährung", "schlaf",
+                "meditation", "stress", "therapie", "termin arzt"
+            )) -> "health"
+            
+            // Finanzen
+            contentLower.containsAny(listOf(
+                "geld", "budget", "rechnung", "steuer", "gehalt", "sparen",
+                "investition", "konto", "zahlung", "kosten"
+            )) -> "finance"
+            
+            // Privat
+            contentLower.containsAny(listOf(
+                "familie", "freund", "geburtstag", "urlaub", "hobby",
+                "einkaufen", "haushalt", "wohnung", "geschenk"
+            )) -> "private"
+            
+            // Default
+            else -> "general"
+        }
+    }
+    
+    /**
+     * Leitet die Urgency aus dem Digest ab.
+     */
+    private fun deriveUrgency(digest: AnonymizedDigest): String {
+        val content = (digest.anonymizedTitle ?: "") + " " + digest.anonymizedBody
+        val contentLower = content.lowercase()
+        
+        return when {
+            // Hohe Dringlichkeit
+            contentLower.containsAny(listOf(
+                "dringend", "sofort", "heute", "asap", "kritisch", "notfall",
+                "deadline heute", "muss heute"
+            )) -> "high"
+            
+            // Mittlere Dringlichkeit
+            contentLower.containsAny(listOf(
+                "diese woche", "bald", "wichtig", "morgen", "zeitnah"
+            )) -> "medium"
+            digest.hasDeadline -> "medium"
+            
+            // Niedrige Dringlichkeit
+            contentLower.containsAny(listOf(
+                "irgendwann", "später", "wenn zeit", "optional", "nice to have"
+            )) -> "low"
+            
+            // Default
+            else -> "none"
+        }
+    }
+    
+    /**
+     * Extension Function für String-Listen-Check.
+     */
+    private fun String.containsAny(keywords: List<String>): Boolean {
+        return keywords.any { this.contains(it) }
+    }
+    
+    /**
      * Erstellt JSON-Representation des Digests.
      */
     private fun buildDigestJson(digest: AnonymizedDigest): String {
         return """
 {
   "titel": ${digest.anonymizedTitle?.let { "\"${escapeJson(it)}\"" } ?: "null"},
-  "inhalt": "${escapeJson(digest.anonymizedBody.take(500))}",
+  "inhalt": "${escapeJson(digest.anonymizedBody.take(600))}",
   "kernpunkte": [${digest.keyPoints.take(5).joinToString(", ") { "\"${escapeJson(it)}\"" }}],
   "offene_punkte": [${digest.checklistItems.take(5).joinToString(", ") { "\"${escapeJson(it)}\"" }}],
   "tags": [${digest.tags.take(5).joinToString(", ") { "\"${escapeJson(it)}\"" }}],
@@ -223,13 +410,7 @@ Antworte nur mit validem JSON.
     // =========================================================================
     
     /**
-     * Erstellt einen vollstaendigen ChatCompletionRequest.
-     *
-     * @param digest Anonymisierter Notiz-Inhalt
-     * @param moodPolicy Aktuelle Mood-Policy Parameter
-     * @param model OpenAI Model (default aus BuildConfig)
-     * @param preferredTypes Bevorzugte Typen aus Learning Loop
-     * @param avoidTypes Zu vermeidende Typen aus Learning Loop
+     * Erstellt einen vollständigen ChatCompletionRequest.
      */
     fun buildRequest(
         digest: AnonymizedDigest,
@@ -245,19 +426,18 @@ Antworte nur mit validem JSON.
                 ChatMessage.user(buildUserPrompt(digest, moodPolicy, preferredTypes, avoidTypes))
             ),
             temperature = getTemperatureForMood(moodPolicy.noteMood),
-            maxTokens = 1500,
+            maxTokens = 2000, // Erhöht für V2.1 längere prompt_texts
             responseFormat = ResponseFormat(type = "json_object")
         )
     }
     
     /**
      * Bestimmt die Temperature basierend auf Mood.
-     * Kreativ = hoehere Temperature, Fokussiert = niedrigere.
      */
     private fun getTemperatureForMood(mood: de.codequadrat.promptnote.domain.model.Mood): Double {
         return when (mood) {
-            de.codequadrat.promptnote.domain.model.Mood.CREATIVE -> 0.9
-            de.codequadrat.promptnote.domain.model.Mood.STRESSED -> 0.7
+            de.codequadrat.promptnote.domain.model.Mood.CREATIVE -> 0.85
+            de.codequadrat.promptnote.domain.model.Mood.STRESSED -> 0.65
             de.codequadrat.promptnote.domain.model.Mood.FOCUSED -> 0.5
             de.codequadrat.promptnote.domain.model.Mood.NEUTRAL -> 0.7
         }

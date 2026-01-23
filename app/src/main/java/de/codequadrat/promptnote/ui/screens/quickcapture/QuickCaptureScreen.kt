@@ -3,6 +3,7 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 22.01.26 - Fix: Keyboard schiebt Content nicht mehr unter Header
  *
  * Beschreibung: Quick Capture Screen für schnelle Notiz-Erfassung.
  * Ziel: < 3 Sekunden von Tap bis gespeicherte Notiz.
@@ -33,11 +34,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -202,39 +206,39 @@ fun QuickCaptureScreen(
         // App Background mit automatischem Light/Dark Mode
         AppBackground {
             QuickCaptureContent(
-            uiState = uiState,
-            partialResult = partialResult,
-            voiceButtonState = voiceButtonState,
-            isListening = speechState is SpeechRecognitionState.Listening,
-            onTitleChange = viewModel::updateNoteTitle,
-            onTextChange = viewModel::updateNoteText,
-            onMoodChange = viewModel::changeMood,
-            onSave = viewModel::saveNote,
-            onClose = onNavigateBack,
-            onVoiceButtonClick = {
-                android.util.Log.d("QuickCapture", "Voice button clicked. State: $voiceButtonState, Permission: $hasAudioPermission")
-                when (voiceButtonState) {
-                    VoiceRecordingState.IDLE -> {
-                        if (hasAudioPermission) {
-                            android.util.Log.d("QuickCapture", "Starting speech recognition...")
-                            speechRecognizerHelper.startListening()
-                        } else {
-                            android.util.Log.d("QuickCapture", "Requesting audio permission...")
+                uiState = uiState,
+                partialResult = partialResult,
+                voiceButtonState = voiceButtonState,
+                isListening = speechState is SpeechRecognitionState.Listening,
+                onTitleChange = viewModel::updateNoteTitle,
+                onTextChange = viewModel::updateNoteText,
+                onMoodChange = viewModel::changeMood,
+                onSave = viewModel::saveNote,
+                onClose = onNavigateBack,
+                onVoiceButtonClick = {
+                    android.util.Log.d("QuickCapture", "Voice button clicked. State: $voiceButtonState, Permission: $hasAudioPermission")
+                    when (voiceButtonState) {
+                        VoiceRecordingState.IDLE -> {
+                            if (hasAudioPermission) {
+                                android.util.Log.d("QuickCapture", "Starting speech recognition...")
+                                speechRecognizerHelper.startListening()
+                            } else {
+                                android.util.Log.d("QuickCapture", "Requesting audio permission...")
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }
+                        VoiceRecordingState.RECORDING -> {
+                            android.util.Log.d("QuickCapture", "Stopping speech recognition...")
+                            speechRecognizerHelper.stopListening()
+                        }
+                        VoiceRecordingState.UNAVAILABLE -> {
+                            android.util.Log.d("QuickCapture", "Speech unavailable, requesting permission anyway...")
                             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
+                        else -> {}
                     }
-                    VoiceRecordingState.RECORDING -> {
-                        android.util.Log.d("QuickCapture", "Stopping speech recognition...")
-                        speechRecognizerHelper.stopListening()
-                    }
-                    VoiceRecordingState.UNAVAILABLE -> {
-                        android.util.Log.d("QuickCapture", "Speech unavailable, requesting permission anyway...")
-                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                    else -> {}
-                }
-            },
-            modifier = Modifier.padding(innerPadding)
+                },
+                modifier = Modifier.padding(innerPadding)
             )
         }
     }
@@ -243,6 +247,7 @@ fun QuickCaptureScreen(
 // MARK: - QuickCaptureContent
 /**
  * Stateless Content fuer Quick Capture.
+ * Fix: Scrollbares Layout damit Keyboard den Content nicht unter Header schiebt.
  */
 @Composable
 private fun QuickCaptureContent(
@@ -260,6 +265,7 @@ private fun QuickCaptureContent(
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val scrollState = rememberScrollState()
     
     // Auto-Focus und Keyboard oeffnen (nur wenn nicht in Voice-Modus)
     LaunchedEffect(Unit) {
@@ -270,222 +276,234 @@ private fun QuickCaptureContent(
         }
     }
     
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .imePadding()
+    // Transparente Farben fuer TextField ohne Hintergrund
+    val transparentColors = TextFieldDefaults.colors(
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
+        cursorColor = MaterialTheme.colorScheme.primary
+    )
+
+    // Hauptcontainer - nimmt den gesamten Bildschirm ein
+    Box(
+        modifier = modifier.fillMaxSize()
     ) {
-        // MARK: - Header
-        Row(
+        // Scrollbarer Content-Bereich
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .imePadding() // Wichtig: imePadding auf dem scrollbaren Content
+                .navigationBarsPadding()
         ) {
-            // Close Button
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Schliessen",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            
-            // Title
-            Text(
-                text = "Schnelle Notiz",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            
-            // Save Button
-            IconButton(
-                onClick = onSave,
-                enabled = uiState.canSave
-            ) {
-                if (uiState.isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = "Speichern",
-                        tint = if (uiState.canSave) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        }
-                    )
-                }
-            }
-        }
-        
-        // MARK: - Mood Selector
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Mood:",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            
-            Mood.entries.forEach { mood ->
-                MoodPill(
-                    mood = mood,
-                    isSelected = uiState.currentMood == mood,
-                    onClick = { onMoodChange(mood) }
-                )
-            }
-        }
-        
-        // MARK: - Voice Recording Indicator
-        AnimatedVisibility(
-            visible = isListening,
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
+            // MARK: - Header (nicht scrollbar, bleibt oben)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.1f))
-                    .padding(12.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.error)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (partialResult.isNotBlank()) partialResult else "Ich höre zu...",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-        
-        // MARK: - Title Input (optional)
-        // Transparente Farben fuer TextField ohne Hintergrund
-        val transparentColors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            disabledContainerColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-            cursorColor = MaterialTheme.colorScheme.primary
-        )
-        
-        TextField(
-            value = uiState.noteTitle,
-            onValueChange = onTitleChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            textStyle = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            ),
-            placeholder = {
-                Text(
-                    text = "Titel (optional)",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                )
-            },
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Next,
-                autoCorrect = false
-            ),
-            singleLine = true,
-            colors = transparentColors
-        )
-        
-        // Spacer fuer Wortvorschlaege der Tastatur
-        Spacer(modifier = Modifier.height(48.dp))
-        
-        // MARK: - Text Input
-        TextField(
-            value = uiState.noteText,
-            onValueChange = onTextChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = 8.dp)
-                .focusRequester(focusRequester),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onBackground
-            ),
-            placeholder = {
-                if (partialResult.isEmpty()) {
-                    Text(
-                        text = "Was beschäftigt dich gerade?",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                // Close Button
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Schliessen",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            },
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Default,
-                autoCorrect = false
-            ),
-            colors = transparentColors
-        )
-        
-        // MARK: - Bottom Bar with Voice Button
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Mood Hint mit Custom Icon (Original PNG)
+                
+                // Title
+                Text(
+                    text = "Schnelle Notiz",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                
+                // Save Button
+                IconButton(
+                    onClick = onSave,
+                    enabled = uiState.canSave
+                ) {
+                    if (uiState.isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Speichern",
+                            tint = if (uiState.canSave) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            }
+                        )
+                    }
+                }
+            }
+            
+            // MARK: - Mood Selector
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(id = uiState.currentMood.iconResId),
-                    contentDescription = uiState.currentMood.displayName,
-                    modifier = Modifier.size(40.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Wird als ${uiState.currentMood.displayName} gespeichert",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "Mood:",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                
+                Mood.entries.forEach { mood ->
+                    MoodPill(
+                        mood = mood,
+                        isSelected = uiState.currentMood == mood,
+                        onClick = { onMoodChange(mood) }
+                    )
+                }
+            }
+            
+            // MARK: - Voice Recording Indicator
+            AnimatedVisibility(
+                visible = isListening,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.1f))
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.error)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (partialResult.isNotBlank()) partialResult else "Ich höre zu...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            
+            // MARK: - Title Input (optional)
+            TextField(
+                value = uiState.noteTitle,
+                onValueChange = onTitleChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                textStyle = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                ),
+                placeholder = {
+                    Text(
+                        text = "Titel (optional)",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    )
+                },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Next,
+                    autoCorrect = false
+                ),
+                singleLine = true,
+                colors = transparentColors
+            )
+            
+            // MARK: - Text Input (Hauptbereich)
+            // Mindesthöhe für das Textfeld, damit es sichtbar bleibt
+            TextField(
+                value = uiState.noteText,
+                onValueChange = onTextChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp) // Feste Mindesthöhe statt weight
+                    .padding(horizontal = 8.dp)
+                    .focusRequester(focusRequester),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onBackground
+                ),
+                placeholder = {
+                    if (partialResult.isEmpty()) {
+                        Text(
+                            text = "Was beschäftigt dich gerade?",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Default,
+                    autoCorrect = false
+                ),
+                colors = transparentColors
+            )
+            
+            // Spacer für Content unter dem Textfeld
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            // MARK: - Bottom Bar with Voice Button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Mood Hint mit Custom Icon (Original PNG)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = uiState.currentMood.iconResId),
+                        contentDescription = uiState.currentMood.displayName,
+                        modifier = Modifier.size(40.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Wird als ${uiState.currentMood.displayName} gespeichert",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                
+                // Voice Recording Button
+                VoiceRecordingButton(
+                    state = voiceButtonState,
+                    onClick = onVoiceButtonClick,
+                    size = 48.dp
                 )
             }
             
-            // Voice Recording Button
-            VoiceRecordingButton(
-                state = voiceButtonState,
-                onClick = onVoiceButtonClick,
-                size = 48.dp
-            )
+            // Extra Spacer am Ende für Keyboard
+            Spacer(modifier = Modifier.height(100.dp))
         }
     }
 }
