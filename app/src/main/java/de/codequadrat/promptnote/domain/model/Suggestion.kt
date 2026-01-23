@@ -135,13 +135,15 @@ data class Suggestion(
     companion object {
         /**
          * Aktuelle Version des Prompt-Formats.
+         * V2.1: Tiefere Struktur mit Mini-Plan, Alternative, Risiko, Bonus
          */
-        const val CURRENT_PROMPT_VERSION = "pn_prompt_v1"
+        const val CURRENT_PROMPT_VERSION = "pn_prompt_v2.1"
         
         /**
          * Maximale Laenge des Prompt-Texts.
+         * V2.1: Erhöht für strukturierte Prompts
          */
-        const val MAX_PROMPT_LENGTH = 900
+        const val MAX_PROMPT_LENGTH = 1200
         
         /**
          * Maximale Anzahl Worte im Titel.

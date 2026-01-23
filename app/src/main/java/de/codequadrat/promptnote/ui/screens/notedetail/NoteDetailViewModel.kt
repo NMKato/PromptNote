@@ -158,7 +158,7 @@ data class NoteDetailUiState(
         get() = totalTextLength >= AI_TRIGGER_MIN_CHARS && !aiState.isLoading
 
     private fun formatDateTime(dateTime: LocalDateTime): String {
-        val formatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
         return dateTime.format(formatter)
     }
 }

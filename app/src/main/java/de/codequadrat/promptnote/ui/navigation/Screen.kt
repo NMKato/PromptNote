@@ -101,6 +101,11 @@ sealed class Screen(val route: String) {
     }
 
     data object CompletedNotes : Screen("completed_notes")
+    
+    /**
+     * Calendar Screen - Kalender-Dashboard mit Statistiken.
+     */
+    data object Calendar : Screen("calendar")
 }
 
 // MARK: - Bottom Navigation Item

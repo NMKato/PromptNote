@@ -5,6 +5,7 @@
  * Created by Nikolas Kato on 20.01.26
  * Updated: 21.01.26 - AI Suggestions Integration
  * Updated: 21.01.26 - Layout Fix: Scrollbarer Content
+ * Updated: 22.01.26 - Full Screen Scroll bis Safe Area
  *
  * Beschreibung: Detail-Ansicht einer Notiz mit Inline-Bearbeitung.
  * Unterstuetzt Auto-Save, Mood-Aenderung, Favoriten, Loeschen und Add Point.
@@ -24,12 +25,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -209,6 +214,8 @@ fun NoteDetailScreen(
     AppBackground {
         Scaffold(
             containerColor = Color.Transparent,
+            // Deaktiviere Window Insets im Scaffold - wir handlen sie selbst
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 NoteDetailTopBar(
                     mood = uiState.currentMood,
@@ -233,9 +240,10 @@ fun NoteDetailScreen(
                 if (!uiState.isLoading && !uiState.isNewNote) {
                     val glassTheme = MaterialTheme.glassColors
                     
-                    // Kompakter Glass-FAB
+                    // Kompakter Glass-FAB mit Navigation Bar Padding
                     Row(
                         modifier = Modifier
+                            .navigationBarsPadding()
                             .height(44.dp)
                             .clip(RoundedCornerShape(22.dp))
                             .background(
@@ -267,7 +275,12 @@ fun NoteDetailScreen(
                 }
             },
             floatingActionButtonPosition = FabPosition.End,
-            snackbarHost = { SnackbarHost(snackbarHostState) }
+            snackbarHost = { 
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.navigationBarsPadding()
+                ) 
+            }
         ) { innerPadding ->
             NoteDetailContent(
                 uiState = uiState,
@@ -287,7 +300,8 @@ fun NoteDetailScreen(
                 },
                 onDeleteSuggestion = viewModel::deleteSuggestion,
                 onClearAllSuggestions = viewModel::clearAllSuggestions,
-                modifier = Modifier.padding(innerPadding)
+                // Nur Top-Padding von TopBar, nicht Bottom
+                modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
             )
         }
     }
@@ -307,7 +321,7 @@ private fun copyToClipboard(context: Context, text: String) {
 // MARK: - NoteDetailContent
 /**
  * Content fuer den Note Detail Screen.
- * Gesamter Content ist scrollbar.
+ * Full Screen Scroll bis zu den System Navigation Buttons.
  */
 @Composable
 private fun NoteDetailContent(
@@ -346,32 +360,39 @@ private fun NoteDetailContent(
 
         // Meta Info (nur wenn nicht neu)
         if (!uiState.isNewNote && uiState.createdAtFormatted.isNotBlank()) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(
-                    text = "Erstellt: ${uiState.createdAtFormatted}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                if (uiState.updatedAtFormatted != uiState.createdAtFormatted) {
-                    Spacer(modifier = Modifier.width(16.dp))
+                // Zeile 1: Erstellt und Bearbeitet
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Bearbeitet: ${uiState.updatedAtFormatted}",
+                        text = "Erstellt: ${uiState.createdAtFormatted}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
 
+                    if (uiState.updatedAtFormatted != uiState.createdAtFormatted) {
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = "Bearbeitet: ${uiState.updatedAtFormatted}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                
+                // Zeile 2: Punkte (nur wenn vorhanden)
                 if (uiState.pointCount > 0) {
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${uiState.pointCount} Punkte",
+                        text = "${uiState.pointCount} ${if (uiState.pointCount == 1) "Punkt" else "Punkte"}",
                         style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -444,7 +465,12 @@ private fun NoteDetailContent(
             )
         }
         
-        // Bottom Spacer fuer FAB
-        Spacer(modifier = Modifier.height(80.dp))
+        // Bottom Spacer - fuer FAB und Navigation Bar
+        // Nutze navigationBarsPadding() fuer dynamische Hoehe
+        Spacer(
+            modifier = Modifier
+                .height(80.dp) // Platz fuer FAB
+                .navigationBarsPadding() // Plus Navigation Bar
+        )
     }
 }

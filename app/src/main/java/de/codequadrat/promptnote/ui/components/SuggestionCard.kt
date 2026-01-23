@@ -3,7 +3,7 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 21.01.26
- * Updated: 21.01.26 - Einzelner Löschen-Button in Card
+ * Updated: 22.01.26 - Fix: Vollständiger Prompt wird kopiert, scrollbare Preview
  *
  * Beschreibung: Wiederverwendbare UI-Komponente für AI Suggestions.
  * Design: Weiße Card mit farbigem linken Streifen (volle Höhe).
@@ -27,10 +27,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -82,7 +85,7 @@ import de.codequadrat.promptnote.ui.theme.MoodStressed
  * @param suggestion Die anzuzeigende Suggestion
  * @param onAccept Callback wenn User akzeptiert
  * @param onReject Callback wenn User ablehnt
- * @param onCopyPrompt Callback wenn User Prompt kopiert
+ * @param onCopyPrompt Callback wenn User Prompt kopiert (erhält vollständigen promptText)
  * @param onDelete Callback wenn User löscht (optional)
  * @param modifier Modifier für die Card
  */
@@ -281,7 +284,12 @@ fun SuggestionCard(
                     
                     if (suggestion.promptText.isNotBlank()) {
                         Spacer(modifier = Modifier.height(12.dp))
-                        PromptPreview(prompt = suggestion.promptText, isDarkTheme = isDarkTheme, textSecondary = textSecondary)
+                        PromptPreview(
+                            prompt = suggestion.promptText,
+                            isDarkTheme = isDarkTheme,
+                            textSecondary = textSecondary,
+                            textPrimary = textPrimary
+                        )
                     }
                 }
                 
@@ -375,35 +383,68 @@ private fun DetailRow(
     }
 }
 
+/**
+ * Scrollbare Prompt-Vorschau mit vollständigem Text.
+ * V2.1: Zeigt den kompletten Prompt in einem scrollbaren Bereich.
+ */
 @Composable
 private fun PromptPreview(
     prompt: String,
     isDarkTheme: Boolean,
-    textSecondary: Color
+    textSecondary: Color,
+    textPrimary: Color
 ) {
+    val scrollState = rememberScrollState()
+    
     Column {
-        Text(
-            text = "LLM Prompt",
-            style = MaterialTheme.typography.labelSmall,
-            color = textSecondary
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LLM Prompt",
+                style = MaterialTheme.typography.labelSmall,
+                color = textSecondary
+            )
+            
+            // Zeichen-Zähler
+            Text(
+                text = "${prompt.length} Zeichen",
+                style = MaterialTheme.typography.labelSmall,
+                color = textSecondary.copy(alpha = 0.6f)
+            )
+        }
         
         Spacer(modifier = Modifier.height(4.dp))
         
+        // Scrollbarer Prompt-Bereich mit max. Höhe
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(max = 200.dp) // Maximale Höhe, scrollbar wenn mehr
                 .clip(RoundedCornerShape(8.dp))
                 .background(
                     if (isDarkTheme) Color.Black.copy(alpha = 0.3f) 
                     else Color(0xFFF1F5F9)
                 )
-                .padding(10.dp)
+                .padding(12.dp)
         ) {
             Text(
-                text = prompt.take(150) + if (prompt.length > 150) "..." else "",
+                text = prompt, // VOLLSTÄNDIGER Prompt, nicht mehr abgeschnitten!
                 style = MaterialTheme.typography.bodySmall,
-                color = textSecondary
+                color = textPrimary.copy(alpha = 0.85f),
+                modifier = Modifier.verticalScroll(scrollState)
+            )
+        }
+        
+        // Scroll-Hinweis wenn Prompt lang ist
+        if (prompt.length > 400) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "↕ Scrollen für mehr",
+                style = MaterialTheme.typography.labelSmall,
+                color = textSecondary.copy(alpha = 0.5f)
             )
         }
     }
@@ -444,13 +485,13 @@ private fun ActionChip(
             .clip(RoundedCornerShape(20.dp))
             .background(color.copy(alpha = 0.1f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(14.dp),
             tint = color
         )
         
@@ -458,9 +499,11 @@ private fun ActionChip(
         
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
-            color = color
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -494,6 +537,7 @@ private fun getColorForType(type: SuggestionType): Color {
 // MARK: - DeleteSuggestionDialog
 /**
  * Bestätigungs-Dialog zum Löschen einer einzelnen Suggestion.
+ * Responsive Buttons ohne Textumbruch.
  */
 @Composable
 private fun DeleteSuggestionDialog(
@@ -501,6 +545,10 @@ private fun DeleteSuggestionDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp
+    val useVerticalLayout = screenWidth < 360
+    
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -525,19 +573,50 @@ private fun DeleteSuggestionDialog(
             )
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(
-                onClick = onConfirm
-            ) {
-                Text(
-                    text = "Löschen",
-                    color = GlassError,
-                    fontWeight = FontWeight.SemiBold
-                )
+            if (useVerticalLayout) {
+                // Vertikales Layout für kleine Bildschirme
+                androidx.compose.foundation.layout.Column(
+                    horizontalAlignment = androidx.compose.ui.Alignment.End
+                ) {
+                    androidx.compose.material3.TextButton(onClick = onConfirm) {
+                        Text(
+                            text = "Löschen",
+                            color = GlassError,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    androidx.compose.material3.TextButton(onClick = onDismiss) {
+                        Text(
+                            text = "Abbrechen",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
+                androidx.compose.material3.TextButton(onClick = onConfirm) {
+                    Text(
+                        text = "Löschen",
+                        color = GlassError,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) {
-                Text(text = "Abbrechen")
+            // Nur bei horizontalem Layout
+            if (!useVerticalLayout) {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text(
+                        text = "Abbrechen",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     )

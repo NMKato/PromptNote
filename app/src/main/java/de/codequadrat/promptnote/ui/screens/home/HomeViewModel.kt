@@ -3,6 +3,7 @@
  * PromptNote
  *
  * Created by Nikolas Kato on 20.01.26
+ * Updated: 23.01.26 - Completed Notes Count hinzugefügt
  *
  * Beschreibung: ViewModel für den Home-Screen.
  * Verwaltet aktuellen Mood, letzte Notizen und Begrüßung.
@@ -20,8 +21,8 @@ import de.codequadrat.promptnote.domain.model.Note
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -34,6 +35,8 @@ import java.time.LocalTime
  * @property currentMood Der aktuelle Mood des Users
  * @property recentNotes Die letzten 5 Notizen
  * @property noteCount Gesamtanzahl der Notizen
+ * @property completedCount Anzahl der erledigten Notizen
+ * @property favoriteCount Anzahl der Favoriten
  * @property greeting Begrüßungstext basierend auf Tageszeit
  * @property isLoading Ob Daten geladen werden
  * @property showMoodDialog Ob der Mood-Ändern Dialog angezeigt wird
@@ -42,6 +45,8 @@ data class HomeUiState(
     val currentMood: Mood = Mood.NEUTRAL,
     val recentNotes: List<Note> = emptyList(),
     val noteCount: Int = 0,
+    val completedCount: Int = 0,
+    val favoriteCount: Int = 0,
     val greeting: String = "",
     val isLoading: Boolean = true,
     val showMoodDialog: Boolean = false
@@ -63,18 +68,37 @@ class HomeViewModel(
     
     private val _showMoodDialog = MutableStateFlow(false)
     
+    // Flows fuer Counts
+    private val completedCountFlow = noteRepository.getCompletedNotes()
+        .map { it.size }
+    
+    private val favoriteCountFlow = noteRepository.getFavoriteNotes()
+        .map { it.size }
+    
     // MARK: - Public State
     
     val uiState: StateFlow<HomeUiState> = combine(
         userPreferencesDataStore.currentMood,
         noteRepository.getRecentNotes(5),
         noteRepository.getNoteCount(),
+        completedCountFlow,
+        favoriteCountFlow,
         _showMoodDialog
-    ) { currentMood, recentNotes, noteCount, showMoodDialog ->
+    ) { flows ->
+        val currentMood = flows[0] as Mood
+        @Suppress("UNCHECKED_CAST")
+        val recentNotes = flows[1] as List<Note>
+        val noteCount = flows[2] as Int
+        val completedCount = flows[3] as Int
+        val favoriteCount = flows[4] as Int
+        val showMoodDialog = flows[5] as Boolean
+        
         HomeUiState(
             currentMood = currentMood,
             recentNotes = recentNotes,
             noteCount = noteCount,
+            completedCount = completedCount,
+            favoriteCount = favoriteCount,
             greeting = getGreeting(),
             isLoading = false,
             showMoodDialog = showMoodDialog

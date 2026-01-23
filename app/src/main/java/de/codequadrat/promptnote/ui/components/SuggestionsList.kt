@@ -160,6 +160,7 @@ fun SuggestionsList(
 // MARK: - ClearAllConfirmDialog
 /**
  * Sicherheits-Dialog zum Bestätigen des Löschens aller Suggestions.
+ * Responsive Buttons ohne Textumbruch.
  */
 @Composable
 private fun ClearAllConfirmDialog(
@@ -167,6 +168,10 @@ private fun ClearAllConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp
+    val useVerticalLayout = screenWidth < 360
+    
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -191,19 +196,50 @@ private fun ClearAllConfirmDialog(
             )
         },
         confirmButton = {
-            TextButton(
-                onClick = onConfirm
-            ) {
-                Text(
-                    text = "Alle löschen",
-                    color = GlassError,
-                    fontWeight = FontWeight.SemiBold
-                )
+            if (useVerticalLayout) {
+                // Vertikales Layout für kleine Bildschirme
+                Column(
+                    horizontalAlignment = Alignment.End
+                ) {
+                    TextButton(onClick = onConfirm) {
+                        Text(
+                            text = "Alle löschen",
+                            color = GlassError,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text(
+                            text = "Abbrechen",
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
+                TextButton(onClick = onConfirm) {
+                    Text(
+                        text = "Alle löschen",
+                        color = GlassError,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = "Abbrechen")
+            // Nur bei horizontalem Layout
+            if (!useVerticalLayout) {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = "Abbrechen",
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     )

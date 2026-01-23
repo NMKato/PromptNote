@@ -220,7 +220,7 @@ class OpenAIRepositoryImpl : OpenAIRepository {
             why = data.why.take(200),
             effort = effort,
             nextStep = data.nextStep.take(200),
-            promptText = data.promptText.take(Suggestion.MAX_PROMPT_LENGTH),
+            promptText = data.promptText.take(Suggestion.MAX_PROMPT_LENGTH), // V2.1: 1200 Zeichen
             promptVersion = Suggestion.CURRENT_PROMPT_VERSION,
             promptHash = promptHash,
             status = SuggestionStatus.NEW,
