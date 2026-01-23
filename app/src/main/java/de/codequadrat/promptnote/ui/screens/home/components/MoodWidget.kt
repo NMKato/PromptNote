@@ -85,6 +85,7 @@ import de.codequadrat.promptnote.ui.theme.glassColors
  * @param greeting Begrüßungstext
  * @param currentMood Der aktuelle Mood
  * @param onMoodSelected Callback wenn Mood geändert wird
+ * @param showGreeting Ob der Greeting-Text angezeigt werden soll
  * @param modifier Optionaler Modifier
  */
 @Composable
@@ -92,6 +93,7 @@ fun MoodWidget(
     greeting: String,
     currentMood: Mood,
     onMoodSelected: (Mood) -> Unit,
+    showGreeting: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val glassTheme = MaterialTheme.glassColors
@@ -127,22 +129,24 @@ fun MoodWidget(
     )
     
     Column(modifier = modifier.fillMaxWidth()) {
-        // MARK: - Greeting
-        Text(
-            text = greeting,
-            style = MaterialTheme.typography.titleMedium,
-            color = glassTheme.textSecondary
-        )
-        
-        Text(
-            text = "Wie geht's dir heute?",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontWeight = FontWeight.Bold
-            ),
-            color = glassTheme.textPrimary
-        )
-        
-        Spacer(modifier = Modifier.height(16.dp))
+        // MARK: - Greeting (nur wenn showGreeting = true)
+        if (showGreeting && greeting.isNotEmpty()) {
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.titleMedium,
+                color = glassTheme.textSecondary
+            )
+            
+            Text(
+                text = "Wie geht's dir heute?",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold
+                ),
+                color = glassTheme.textPrimary
+            )
+            
+            Spacer(modifier = Modifier.height(16.dp))
+        }
         
         // MARK: - Mood Card
         Box(

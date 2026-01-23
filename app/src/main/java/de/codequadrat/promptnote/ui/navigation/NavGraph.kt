@@ -64,6 +64,8 @@ import de.codequadrat.promptnote.ui.screens.reminder.ReminderViewModel
 import de.codequadrat.promptnote.ui.screens.settings.SettingsScreen
 import de.codequadrat.promptnote.ui.screens.settings.SettingsViewModel
 import de.codequadrat.promptnote.ui.screens.splash.SplashScreen
+import de.codequadrat.promptnote.ui.screens.calendar.CalendarScreen
+import de.codequadrat.promptnote.ui.screens.calendar.CalendarViewModel
 import de.codequadrat.promptnote.ui.theme.AnimationDuration
 import de.codequadrat.promptnote.ui.theme.AnimationEasing
 
@@ -331,6 +333,14 @@ fun NavGraph(
                 onSeeAllNotesClick = {
                     // Navigiere zu NotesFromHome (mit Back-Button)
                     navController.navigate(Screen.NotesFromHome.route)
+                },
+                onCompletedClick = {
+                    // Navigiere zu CompletedNotes
+                    navController.navigate(Screen.CompletedNotes.route)
+                },
+                onCalendarClick = {
+                    // Navigiere zu Calendar
+                    navController.navigate(Screen.Calendar.route)
                 }
             )
         }
@@ -503,6 +513,30 @@ fun NavGraph(
             CompletedNotesScreen(
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },
+                onNoteClick = { noteId ->
+                    navController.navigate(Screen.NoteDetail.createRoute(noteId))
+                }
+            )
+        }
+
+        // =================================================================
+        // MARK: - Calendar Screen
+        // =================================================================
+        
+        composable(
+            route = Screen.Calendar.route,
+            enterTransition = { enterSlideFromRight() },
+            exitTransition = { exitSlideToLeft() },
+            popEnterTransition = { enterSlideFromLeft() },
+            popExitTransition = { exitSlideToRight() }
+        ) {
+            val viewModel: CalendarViewModel = viewModel(
+                factory = CalendarViewModel.provideFactory(noteRepository)
+            )
+
+            CalendarScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
                 onNoteClick = { noteId ->
                     navController.navigate(Screen.NoteDetail.createRoute(noteId))
                 }

@@ -5,6 +5,7 @@
  * Created by Nikolas Kato on 19.01.26
  * Updated: 20.01.26 - Ultra Thin Glass Design
  * Updated: 21.01.26 - Custom Icons statt Emojis
+ * Updated: 23.01.26 - Completed Badge hinzugefügt
  *
  * Beschreibung: Notiz-Karte fuer Listen-Anzeige.
  * Glass Design mit Glow-Effekt und subtilen Borders.
@@ -27,8 +28,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -41,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +53,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.codequadrat.promptnote.domain.model.Mood
 import de.codequadrat.promptnote.ui.theme.FavoriteActive
+import de.codequadrat.promptnote.ui.theme.GlassSuccess
 import de.codequadrat.promptnote.ui.theme.PromptNoteTheme
 import de.codequadrat.promptnote.ui.theme.glassColors
 
@@ -61,6 +66,7 @@ import de.codequadrat.promptnote.ui.theme.glassColors
  * @param mood Mood der Notiz
  * @param timestamp Zeitstempel als String
  * @param isFavorite Ob die Notiz favorisiert ist
+ * @param isCompleted Ob die Notiz als erledigt markiert ist
  * @param hasReminder Ob die Notiz einen Reminder hat
  * @param tags Liste der Tags (optional)
  * @param onClick Click-Handler fuer die Karte
@@ -74,6 +80,7 @@ fun NoteCard(
     mood: Mood,
     timestamp: String,
     isFavorite: Boolean = false,
+    isCompleted: Boolean = false,
     hasReminder: Boolean = false,
     tags: List<String> = emptyList(),
     onClick: () -> Unit,
@@ -83,46 +90,64 @@ fun NoteCard(
     val glassTheme = MaterialTheme.glassColors
     val cardShape = RoundedCornerShape(16.dp)
     
+    // Wenn completed, dann Opacity reduzieren
+    val contentAlpha = if (isCompleted) 0.6f else 1f
+    
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // Glow-Effekt basierend auf Mood
+            // Glow-Effekt basierend auf Mood (weniger wenn completed)
             .shadow(
-                elevation = 8.dp,
+                elevation = if (isCompleted) 4.dp else 8.dp,
                 shape = cardShape,
-                ambientColor = mood.color.copy(alpha = 0.2f),
-                spotColor = mood.color.copy(alpha = 0.15f)
+                ambientColor = mood.color.copy(alpha = if (isCompleted) 0.1f else 0.2f),
+                spotColor = mood.color.copy(alpha = if (isCompleted) 0.08f else 0.15f)
             )
             .clip(cardShape)
             // Glass Background
             .background(
                 color = glassTheme.glassBackground.copy(alpha = glassTheme.glassBackgroundAlpha)
             )
-            // Gradient Border
+            // Gradient Border (grün wenn completed)
             .border(
                 width = 1.dp,
                 brush = Brush.linearGradient(
-                    colors = listOf(
-                        mood.color.copy(alpha = 0.5f),
-                        glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha),
-                        mood.color.copy(alpha = 0.3f)
-                    )
+                    colors = if (isCompleted) {
+                        listOf(
+                            GlassSuccess.copy(alpha = 0.5f),
+                            glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha),
+                            GlassSuccess.copy(alpha = 0.3f)
+                        )
+                    } else {
+                        listOf(
+                            mood.color.copy(alpha = 0.5f),
+                            glassTheme.glassBorder.copy(alpha = glassTheme.glassBorderAlpha),
+                            mood.color.copy(alpha = 0.3f)
+                        )
+                    }
                 ),
                 shape = cardShape
             )
             .clickable { onClick() }
     ) {
-        // MARK: - Mood Accent Strip (links) - BREITER (8dp)
+        // MARK: - Mood Accent Strip (links) - grün wenn completed
         Box(
             modifier = Modifier
                 .width(8.dp)
                 .matchParentSize()
                 .background(
                     brush = Brush.verticalGradient(
-                        colors = listOf(
-                            mood.color,
-                            mood.color.copy(alpha = 0.5f)
-                        )
+                        colors = if (isCompleted) {
+                            listOf(
+                                GlassSuccess,
+                                GlassSuccess.copy(alpha = 0.5f)
+                            )
+                        } else {
+                            listOf(
+                                mood.color,
+                                mood.color.copy(alpha = 0.5f)
+                            )
+                        }
                     )
                 )
         )
@@ -144,22 +169,27 @@ fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlassMoodChip(
-                    mood = mood,
-                    showLabel = false
-                )
+                // Mood Chip oder Completed Badge
+                if (isCompleted) {
+                    CompletedBadge()
+                } else {
+                    GlassMoodChip(
+                        mood = mood,
+                        showLabel = false
+                    )
+                }
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Reminder-Icon - GROESSER und besser sichtbar
+                    // Reminder-Icon
                     if (hasReminder) {
                         Icon(
                             imageVector = Icons.Default.Notifications,
                             contentDescription = "Hat Reminder",
                             modifier = Modifier.size(24.dp),
-                            tint = glassTheme.textPrimary
+                            tint = glassTheme.textPrimary.copy(alpha = contentAlpha)
                         )
                     }
 
@@ -171,7 +201,7 @@ fun NoteCard(
                             modifier = Modifier
                                 .size(24.dp)
                                 .clickable { onFavoriteClick() },
-                            tint = if (isFavorite) FavoriteActive else glassTheme.iconDefault
+                            tint = if (isFavorite) FavoriteActive else glassTheme.iconDefault.copy(alpha = contentAlpha)
                         )
                     }
                 }
@@ -179,13 +209,13 @@ fun NoteCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // MARK: - Titel (optional) - MEHRZEILIG (max 2 Zeilen)
+            // MARK: - Titel (optional)
             if (!title.isNullOrBlank()) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = glassTheme.textPrimary,
+                    color = glassTheme.textPrimary.copy(alpha = contentAlpha),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -196,7 +226,7 @@ fun NoteCard(
             Text(
                 text = body,
                 style = MaterialTheme.typography.bodyMedium,
-                color = glassTheme.textSecondary,
+                color = glassTheme.textSecondary.copy(alpha = contentAlpha),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -222,7 +252,7 @@ fun NoteCard(
                         Text(
                             text = "+${tags.size - 2}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = glassTheme.textTertiary
+                            color = glassTheme.textTertiary.copy(alpha = contentAlpha)
                         )
                     }
                 }
@@ -231,10 +261,57 @@ fun NoteCard(
                 Text(
                     text = timestamp,
                     style = MaterialTheme.typography.labelSmall,
-                    color = glassTheme.textTertiary
+                    color = glassTheme.textTertiary.copy(alpha = contentAlpha)
                 )
             }
         }
+    }
+}
+
+// MARK: - CompletedBadge
+/**
+ * Badge fuer erledigte Notizen.
+ * Grüner Kreis mit Häkchen.
+ */
+@Composable
+fun CompletedBadge(
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(GlassSuccess.copy(alpha = 0.15f))
+            .border(
+                width = 1.dp,
+                color = GlassSuccess.copy(alpha = 0.3f),
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // Grüner Kreis mit Häkchen
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(GlassSuccess),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = Color.White
+            )
+        }
+        
+        Text(
+            text = "Erledigt",
+            style = MaterialTheme.typography.labelMedium,
+            color = GlassSuccess,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
@@ -331,6 +408,17 @@ private fun NoteCardDarkPreview() {
                 onClick = { },
                 onFavoriteClick = { }
             )
+            
+            // Completed Note
+            NoteCard(
+                title = "Einkaufsliste",
+                body = "Milch, Brot, Käse - alles erledigt!",
+                mood = Mood.NEUTRAL,
+                timestamp = "Gestern",
+                isCompleted = true,
+                onClick = { },
+                onFavoriteClick = { }
+            )
 
             NoteCard(
                 title = "Kreative Idee",
@@ -338,17 +426,6 @@ private fun NoteCardDarkPreview() {
                 mood = Mood.CREATIVE,
                 timestamp = "Gestern",
                 isFavorite = false,
-                onClick = { },
-                onFavoriteClick = { }
-            )
-
-            NoteCard(
-                title = "Deadline naechste Woche!",
-                body = "Projekt muss bis Freitag fertig sein. Noch viel zu tun!",
-                mood = Mood.STRESSED,
-                timestamp = "Vor 5 Min",
-                hasReminder = true,
-                tags = listOf("Dringend", "Projekt", "Deadline"),
                 onClick = { },
                 onFavoriteClick = { }
             )
@@ -372,14 +449,15 @@ private fun NoteCardLightPreview() {
                 onClick = { },
                 onFavoriteClick = { }
             )
-
+            
+            // Completed Note
             NoteCard(
-                title = "Kreative Idee",
-                body = "Eine App mit modernem Glass Design entwickeln!",
-                mood = Mood.CREATIVE,
-                timestamp = "Vor 1 Woche",
+                title = "Projekt abgeschlossen",
+                body = "Das Feature ist fertig implementiert!",
+                mood = Mood.FOCUSED,
+                timestamp = "Vor 1 Stunde",
+                isCompleted = true,
                 isFavorite = true,
-                tags = listOf("Idee"),
                 onClick = { },
                 onFavoriteClick = { }
             )

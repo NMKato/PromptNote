@@ -360,32 +360,39 @@ private fun NoteDetailContent(
 
         // Meta Info (nur wenn nicht neu)
         if (!uiState.isNewNote && uiState.createdAtFormatted.isNotBlank()) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text(
-                    text = "Erstellt: ${uiState.createdAtFormatted}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                if (uiState.updatedAtFormatted != uiState.createdAtFormatted) {
-                    Spacer(modifier = Modifier.width(16.dp))
+                // Zeile 1: Erstellt und Bearbeitet
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Bearbeitet: ${uiState.updatedAtFormatted}",
+                        text = "Erstellt: ${uiState.createdAtFormatted}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
 
+                    if (uiState.updatedAtFormatted != uiState.createdAtFormatted) {
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = "Bearbeitet: ${uiState.updatedAtFormatted}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                
+                // Zeile 2: Punkte (nur wenn vorhanden)
                 if (uiState.pointCount > 0) {
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${uiState.pointCount} Punkte",
+                        text = "${uiState.pointCount} ${if (uiState.pointCount == 1) "Punkt" else "Punkte"}",
                         style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
