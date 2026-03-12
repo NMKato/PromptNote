@@ -57,7 +57,7 @@ sealed class AnonymizeNoteResult {
 
 // MARK: - AnonymizeNoteUseCase
 /**
- * Use Case fuer die Anonymisierung einer Notiz.
+ * Use Case fuer die  Anonymisierung einer Notiz.
  *
  * @property context Application Context fuer PIIDetector
  * @property piiMapDao Optional: DAO fuer PIIMap Speicherung
